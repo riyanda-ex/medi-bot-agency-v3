@@ -95,7 +95,9 @@ Buka `http://localhost:3000`.
 
 ### Akun Pengembangan Lokal
 
-> Hanya untuk pengembangan lokal. Form login tidak mengisi otomatis. Seeding produksi diblokir kecuali `ALLOW_SEED=true` dengan `SEED_PASSWORD` yang kuat.
+> Hanya untuk pengembangan lokal. Form login tidak mengisi otomatis. Seeding produksi diblokir kecuali `ALLOW_SEED=true` dengan `SEED_PASSWORD` yang kuat. `SEED_PASSWORD` kosong kini benar-benar memakai default `password123` di dev (bug `??` sebelumnya menghasilkan sandi kosong).
+
+> **Status klinis:** ambang triase BUKAN pedoman klinis tervalidasi. Produksi dengan `ALLOW_REAL_OUTBOUND=true` diblokir sampai `CLINICAL_VALIDATION_REFERENCE`, `CLINICAL_VALIDATED_BY`, dan `CLINICAL_VALIDATED_AT` diisi dengan bukti review medis.
 
 | Peran       | Email                        | Kata sandi    | Akses Diagnosis |
 | ----------- | ---------------------------- | ------------- | --------------- |

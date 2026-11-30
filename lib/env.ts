@@ -53,10 +53,34 @@ export function requireHumanApproval(): boolean {
   return isProductionRuntime() || process.env.REQUIRE_HUMAN_APPROVAL !== "false";
 }
 
+export interface ClinicalValidationStatus {
+  validated: boolean;
+  reference: string | null;
+  reviewer: string | null;
+  validatedAt: string | null;
+}
+
+/** Ambang triage repo ini bukan pedoman klinis resmi; status ini wajib transparan. */
+export function clinicalValidationStatus(): ClinicalValidationStatus {
+  const reference = process.env.CLINICAL_VALIDATION_REFERENCE?.trim() || null;
+  const reviewer = process.env.CLINICAL_VALIDATED_BY?.trim() || null;
+  const rawAt = process.env.CLINICAL_VALIDATED_AT?.trim() || null;
+  const validatedAt = rawAt && !Number.isNaN(Date.parse(rawAt)) ? rawAt : null;
+  const validated = Boolean(
+    reference &&
+    reviewer &&
+    validatedAt &&
+    !isPlaceholderSecret(reference) &&
+    !isPlaceholderSecret(reviewer)
+  );
+  return { validated, reference, reviewer, validatedAt };
+}
+
 export interface EnvironmentCheck {
   production: boolean;
   outboundAllowed: boolean;
   approvalRequired: boolean;
+  clinicalValidated: boolean;
   queueMode: "sync" | "redis";
 }
 
@@ -102,6 +126,11 @@ export function assertSecureEnvironment(): EnvironmentCheck {
     ) {
       errors.push("RATE_LIMIT_MODE=redis butuh RATE_LIMIT_REDIS_URL atau REDIS_URL");
     }
+    if (process.env.ALLOW_REAL_OUTBOUND === "true" && !clinicalValidationStatus().validated) {
+      errors.push(
+        "ALLOW_REAL_OUTBOUND=true butuh CLINICAL_VALIDATION_REFERENCE, CLINICAL_VALIDATED_BY, dan CLINICAL_VALIDATED_AT (validasi dokter/perawat)"
+      );
+    }
   }
 
   if (errors.length > 0) {
@@ -112,6 +141,7 @@ export function assertSecureEnvironment(): EnvironmentCheck {
     production,
     outboundAllowed: process.env.ALLOW_REAL_OUTBOUND === "true",
     approvalRequired: requireHumanApproval(),
+    clinicalValidated: clinicalValidationStatus().validated,
     queueMode: process.env.QUEUE_MODE === "redis" ? "redis" : "sync"
   };
 }

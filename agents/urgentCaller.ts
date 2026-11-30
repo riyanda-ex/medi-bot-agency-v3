@@ -309,16 +309,6 @@ export async function executeUrgentFollowUp(options: FollowUpOptions): Promise<S
   const patient = await prisma.patient.findUnique({ where: { id: options.patientId } });
   if (!patient) throw new Error("Pasien tidak ditemukan.");
 
-  let approval: ApprovalVerification = {
-    ok: false,
-    reason: "Simulasi tidak memerlukan approval."
-  };
-  if (options.simulate !== true && isOutboundAllowed()) {
-    approval = await verifyApproval(options.approvalId, "URGENT", options.triageLogId ?? "");
-  }
-  const mayRunReal =
-    options.simulate !== true && isOutboundAllowed() && approval.ok && requireHumanApproval();
-
   const phone = decryptField(patient.phoneEncrypted);
   const message = buildWhatsappMessage({
     nama: patient.name,
@@ -334,6 +324,23 @@ export async function executeUrgentFollowUp(options: FollowUpOptions): Promise<S
   for (const stage of definitions) {
     let status = stage.status;
     let detail = stage.detail;
+
+    // Approval dikonsumsi per tahap: replay tahap yang sama ditolak, tetapi satu
+    // approval masih sah untuk T+0/2/5/15 menit yang berbeda.
+    let approval: ApprovalVerification = {
+      ok: false,
+      reason: "Simulasi tidak memerlukan approval."
+    };
+    if (options.simulate !== true && isOutboundAllowed()) {
+      approval = await verifyApproval(options.approvalId, "URGENT", options.triageLogId ?? "", {
+        channels: stage.send ? [stage.send] : undefined,
+        actionKey: String(stage.offsetSeconds),
+        actorId: options.actorId
+      });
+    }
+    const mayRunReal =
+      options.simulate !== true && isOutboundAllowed() && approval.ok && requireHumanApproval();
+
     if (stage.send === "WHATSAPP" && mayRunReal) {
       const result: OutboundResult = await sendWhatsApp(phone, message);
       status = result.ok ? "SENT" : "FAILED";

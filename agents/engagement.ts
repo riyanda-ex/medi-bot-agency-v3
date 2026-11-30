@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { decryptField } from "@/lib/crypto";
 import { writeAgentLog } from "@/lib/agentLog";
 import { isOutboundAllowed, sendWhatsApp } from "@/lib/whatsapp";
+import { verifyApproval } from "@/lib/approval";
 
 const EDUCATION_KEYWORDS = ["obat", "kontrol", "antrian", "dokter", "jadwal", "edukasi"];
 const FALLBACK_REPLY = "Untuk pertanyaan medis detail, silakan hubungi klinik.";
@@ -262,11 +263,83 @@ export async function dispatchDueNotifications(now: Date = new Date()): Promise<
   return { processed: due.length, sent, pendingApproval };
 }
 
+/**
+ * Kirim notifikasi NEEDS_APPROVAL setelah approval NOTIFICATION tervalidasi.
+ * Approval hanya bisa dipakai sekali per notifikasi (actionKey tetap).
+ */
+export async function sendApprovedNotification(input: {
+  notificationId: string;
+  approvalId: string;
+  actorId?: string;
+}): Promise<{ ok: boolean; status: string; detail: string }> {
+  const notification = await prisma.notification.findUnique({
+    where: { id: input.notificationId },
+    include: { patient: { select: { phoneEncrypted: true } } }
+  });
+  if (!notification)
+    return { ok: false, status: "NOT_FOUND", detail: "Notifikasi tidak ditemukan." };
+  if (notification.status !== "NEEDS_APPROVAL") {
+    return {
+      ok: false,
+      status: notification.status,
+      detail: "Notifikasi tidak menunggu approval."
+    };
+  }
+
+  const approval = await verifyApproval(input.approvalId, "NOTIFICATION", notification.id, {
+    channels: ["WHATSAPP"],
+    actionKey: "notification-send",
+    actorId: input.actorId
+  });
+  if (!approval.ok) {
+    return { ok: false, status: notification.status, detail: approval.reason };
+  }
+
+  const phone = decryptField(notification.patient?.phoneEncrypted ?? "");
+  const result = await sendWhatsApp(phone, notification.payload);
+  await prisma.notification.update({
+    where: { id: notification.id },
+    data: {
+      status: result.ok ? "SENT" : "FAILED",
+      sentAt: new Date(),
+      approvalId: input.approvalId
+    }
+  });
+
+  return {
+    ok: result.ok,
+    status: result.ok ? "SENT" : "FAILED",
+    detail: result.detail
+  };
+}
+
+/** Dipanggil scheduler: notifikasi yang sudah diberi approvalId namun belum terkirim. */
+export async function dispatchApprovedNotifications(): Promise<{
+  processed: number;
+  sent: number;
+}> {
+  const rows = await prisma.notification.findMany({
+    where: { status: "NEEDS_APPROVAL", approvalId: { not: null } },
+    take: 100
+  });
+  let sent = 0;
+  for (const row of rows) {
+    const result = await sendApprovedNotification({
+      notificationId: row.id,
+      approvalId: row.approvalId as string,
+      actorId: "SCHEDULER"
+    });
+    if (result.ok) sent += 1;
+  }
+  return { processed: rows.length, sent };
+}
+
 export async function runEngagement(): Promise<{
   medicationReminders: number;
   controlReminders: number;
   highRiskAppointments: number;
   notifications: { processed: number; sent: number; pendingApproval: number };
+  approvedNotifications: { processed: number; sent: number };
 }> {
   const [medicationReminders, controlReminders] = await Promise.all([
     scheduleMedicationReminders(),
@@ -280,11 +353,13 @@ export async function runEngagement(): Promise<{
   }
 
   const notifications = await dispatchDueNotifications();
+  const approvedNotifications = await dispatchApprovedNotifications();
   const result = {
     medicationReminders,
     controlReminders,
     highRiskAppointments: predictions.filter((item) => item.risk > 60).length,
-    notifications
+    notifications,
+    approvedNotifications
   };
 
   await writeAgentLog({

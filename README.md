@@ -95,7 +95,9 @@ Open `http://localhost:3000`.
 
 ### Local Development Accounts
 
-> For local development only. Login form does not auto-fill credentials. Production seeding is blocked unless `ALLOW_SEED=true` with a strong `SEED_PASSWORD`.
+> For local development only. Login form does not auto-fill credentials. Production seeding is blocked unless `ALLOW_SEED=true` with a strong `SEED_PASSWORD`. Leaving `SEED_PASSWORD` empty now correctly falls back to `password123` in development (an earlier `??` bug produced an empty password).
+
+> **Clinical status:** triage thresholds are explicitly NOT a clinically validated guideline. Production with `ALLOW_REAL_OUTBOUND=true` is blocked until `CLINICAL_VALIDATION_REFERENCE`, `CLINICAL_VALIDATED_BY`, and `CLINICAL_VALIDATED_AT` are configured with documented medical review.
 
 | Role        | Email                        | Password      | Diagnosis Access |
 | ----------- | ---------------------------- | ------------- | ---------------- |
@@ -107,21 +109,22 @@ Open `http://localhost:3000`.
 
 ## Available Scripts
 
-| Command                      | Description                                                |
-| ---------------------------- | ---------------------------------------------------------- |
-| `npm run dev`                | Start Next.js development server.                          |
-| `npm run build`              | Create production build.                                   |
-| `npm run start`              | Start production server.                                   |
-| `npm run typecheck`          | Run TypeScript checks.                                     |
-| `npm test`                   | Run Vitest suite.                                          |
-| `npm run db:setup`           | Generate Prisma client, push SQLite schema, seed dev data. |
-| `npm run db:studio`          | Open Prisma Studio.                                        |
-| `npm run prisma:generate:pg` | Generate PostgreSQL Prisma schema/client.                  |
-| `npm run db:setup:pg`        | Push + seed PostgreSQL (requires `DATABASE_URL`).          |
-| `npm run queue:worker`       | Run BullMQ worker (requires `QUEUE_MODE=redis`).           |
-| `npm run verify:agents`      | Smoke-test agents and DB.                                  |
-| `npm run e2e`                | Run HTTP E2E checks against running server.                |
-| `npm run queue:check`        | Verify Redis queue returns 202 + `jobId`.                  |
+| Command                      | Description                                                               |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| `npm run dev`                | Start Next.js development server.                                         |
+| `npm run build`              | Create production build.                                                  |
+| `npm run start`              | Start production server.                                                  |
+| `npm run typecheck`          | Run TypeScript checks.                                                    |
+| `npm test`                   | Run Vitest suite.                                                         |
+| `npm run db:setup`           | Generate Prisma client, deploy committed SQLite migration, seed dev data. |
+| `npm run db:migrate`         | Apply committed migrations without seeding.                               |
+| `npm run db:studio`          | Open Prisma Studio.                                                       |
+| `npm run prisma:generate:pg` | Generate PostgreSQL Prisma schema/client.                                 |
+| `npm run db:setup:pg`        | Push + seed PostgreSQL (requires `DATABASE_URL`).                         |
+| `npm run queue:worker`       | Run BullMQ worker (requires `QUEUE_MODE=redis`).                          |
+| `npm run verify:agents`      | Smoke-test agents and DB.                                                 |
+| `npm run e2e`                | Run HTTP E2E checks against running server.                               |
+| `npm run queue:check`        | Verify Redis queue returns 202 + `jobId`.                                 |
 
 ## Project Structure
 

@@ -1,13 +1,21 @@
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { canViewDiagnosis, hasPermission, normalizeRole } from "../lib/rbac";
+import {
+  canReadPatientContact,
+  canReadPatientDiagnosis,
+  canReadPatientNik,
+  canViewDiagnosis,
+  hasPermission,
+  normalizeRole
+} from "../lib/rbac";
 import { getRequestIp } from "../lib/audit";
 import { normalizePhone, resolveWhatsAppProvider, sendWhatsApp } from "../lib/whatsapp";
 import { resolvePhoneProvider } from "../lib/phone";
 import { buildWhatsappMessage } from "../agents/urgentCaller";
 import { chatbotReply } from "../agents/engagement";
 import { buildJobOptions, isQueueEnabled, signJobPayload, verifyJobPayload } from "../lib/queue";
-import { isPlaceholderSecret, isStrongSecret } from "../lib/env";
+import { clinicalValidationStatus, isPlaceholderSecret, isStrongSecret } from "../lib/env";
+import { loginRateKeys } from "../lib/loginRateLimit";
 import { resolveReportPath } from "../lib/reportFiles";
 import { checkRateLimit } from "../lib/rateLimit";
 
@@ -19,7 +27,11 @@ const watchedEnv = [
   "QUEUE_MODE",
   "REDIS_URL",
   "SYNC_MODE",
-  "TRUST_PROXY"
+  "TRUST_PROXY",
+  "CLINICAL_VALIDATION_REFERENCE",
+  "CLINICAL_VALIDATED_BY",
+  "CLINICAL_VALIDATED_AT",
+  "REQUIRE_HUMAN_APPROVAL"
 ] as const;
 
 const originalEnv = new Map<string, string | undefined>(
@@ -44,6 +56,16 @@ describe("Hardening produksi - RBAC dan outbound", () => {
     expect(hasPermission("RESEPSIONIS", "report:read")).toBe(false);
     expect(hasPermission("ADMIN", "agent:run")).toBe(true);
     expect(hasPermission("ADMIN", "outbound:approve")).toBe(true);
+  });
+
+  it("izin granular daftar pasien fail-closed", () => {
+    expect(canReadPatientNik("DOKTER")).toBe(true);
+    expect(canReadPatientNik("PERAWAT")).toBe(false);
+    expect(canReadPatientContact("PERAWAT")).toBe(true);
+    expect(canReadPatientContact("RESEPSIONIS")).toBe(false);
+    expect(canReadPatientDiagnosis("DOKTER")).toBe(true);
+    expect(canReadPatientDiagnosis("PERAWAT")).toBe(false);
+    expect(canReadPatientDiagnosis("TIDAK_AKTIF")).toBe(false);
   });
 
   it("peran tidak dikenal jatuh ke TIDAK_AKTIF (fail-closed)", () => {
@@ -118,11 +140,11 @@ describe("Hardening produksi - enkripsi, audit, dan antrean", () => {
     expect(maskPhone("081234567890")).toBe("0812****7890");
   });
 
-  it("IP audit mengabaikan header forwarding saat TRUST_PROXY kosong", () => {
+  it("IP audit menolak XFF spoofing dan memvalidasi hop proxy tepercaya", () => {
     const request = new Request("https://klinik.example/api/patients", {
       headers: {
         "x-real-ip": "203.0.113.9",
-        "x-forwarded-for": "198.51.100.7, 10.0.0.1"
+        "x-forwarded-for": "198.51.100.7, 10.0.0.5"
       }
     });
     delete process.env.TRUST_PROXY;
@@ -130,6 +152,50 @@ describe("Hardening produksi - enkripsi, audit, dan antrean", () => {
 
     process.env.TRUST_PROXY = "10.0.0.5";
     expect(getRequestIp(request)).toBe("198.51.100.7");
+
+    // Penyerang menyisipkan IP palsu di kiri; proxy menambahkan IP klien nyata
+    // di kanan. Helper harus memakai IP klien nyata, bukan nilai sisipan klien.
+    const spoofed = new Request("https://klinik.example/api/patients", {
+      headers: { "x-forwarded-for": "203.0.113.99, 10.0.0.5, 198.51.100.7" }
+    });
+    expect(getRequestIp(spoofed)).toBe("198.51.100.7");
+
+    process.env.TRUST_PROXY = "10.0.0.0/8";
+    expect(getRequestIp(request)).toBe("198.51.100.7");
+  });
+
+  it("IP audit wildcard hanya dipakai bila eksplisit dan tidak memakai x-real-ip", () => {
+    const request = new Request("https://klinik.example/api/patients", {
+      headers: { "x-forwarded-for": "198.51.100.7, 10.0.0.5", "x-real-ip": "203.0.113.9" }
+    });
+    process.env.TRUST_PROXY = "*";
+    expect(getRequestIp(request)).toBe("198.51.100.7");
+  });
+
+  it("rate limit login tidak mengunci satu email karena IP unknown", () => {
+    const [ipKey, emailKey] = loginRateKeys("Dokter@Klinik.Example", "unknown");
+    expect(ipKey.key).toBe("login:unknown-ip");
+    expect(ipKey.limit).toBeGreaterThan(8);
+    expect(emailKey.key).toBe("login:email:dokter@klinik.example");
+
+    const [knownIp] = loginRateKeys("dokter@klinik.example", "203.0.113.4");
+    expect(knownIp.key).toBe("login:ip:203.0.113.4");
+    expect(knownIp.limit).toBe(8);
+  });
+
+  it("status validasi klinis hanya benar bila lengkap dan bukan placeholder", () => {
+    delete process.env.CLINICAL_VALIDATION_REFERENCE;
+    delete process.env.CLINICAL_VALIDATED_BY;
+    delete process.env.CLINICAL_VALIDATED_AT;
+    expect(clinicalValidationStatus().validated).toBe(false);
+
+    process.env.CLINICAL_VALIDATION_REFERENCE = "GANTI_DENGAN_NOMOR_DOKUMEN";
+    process.env.CLINICAL_VALIDATED_BY = "dr. Spesialis";
+    process.env.CLINICAL_VALIDATED_AT = "2026-11-30";
+    expect(clinicalValidationStatus().validated).toBe(false);
+
+    process.env.CLINICAL_VALIDATION_REFERENCE = "MED-VAL-2026-001";
+    expect(clinicalValidationStatus().validated).toBe(true);
   });
 
   it("antrean hanya aktif dengan QUEUE_MODE=redis dan REDIS_URL", () => {

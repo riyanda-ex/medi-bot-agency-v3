@@ -11,8 +11,11 @@ Use this before exposing MediBot Clinical Operations Platform to real users or c
 - [ ] `SYNC_MODE=false`
 - [ ] `REQUIRE_HUMAN_APPROVAL=true`
 - [ ] `ALLOW_REAL_OUTBOUND=false` unless explicitly approved
+- [ ] If outbound enabled: `CLINICAL_VALIDATION_REFERENCE`, `CLINICAL_VALIDATED_BY`, `CLINICAL_VALIDATED_AT` filled from signed medical review
 - [ ] `ALLOW_SEED=false` (seed only controlled test env)
-- [ ] `TRUST_PROXY` set to trusted reverse proxy IPs only
+- [ ] `TRUST_PROXY` set to trusted reverse proxy IPs/CIDRs only (never `*` unless edge strips client headers)
+- [ ] `RATE_LIMIT_FAIL_OPEN=false` with Redis health alerting; Redis failure is fail-closed
+- [ ] `npm run db:migrate` applied and migration history backed up
 
 ## Network & Infrastructure
 

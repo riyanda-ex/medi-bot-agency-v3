@@ -12,7 +12,7 @@ import { runAnalyzer } from "@/agents/analyzer";
 import { runReporter } from "@/agents/reporter";
 import { runSecurityGuard } from "@/agents/securityGuard";
 import { runEngagement } from "@/agents/engagement";
-import { runUrgentTriage } from "@/agents/urgentCaller";
+import { executeUrgentFollowUp } from "@/agents/urgentCaller";
 import { runBugHunter } from "@/agents/bugHunter";
 
 export interface AgentOutcome {
@@ -99,10 +99,13 @@ export async function checkRedPatients(runId: string): Promise<{ found: number; 
     });
     if (alreadyCalled > 0) continue;
 
-    await runUrgentTriage({
+    // Jangan evaluate ulang: runUrgentTriage akan membuat TriageLog baru.
+    // Pakai log MERAH yang sudah ada agar tidak ada duplikat.
+    await executeUrgentFollowUp({
       patientId: log.patientId,
       visitId: log.visitId ?? undefined,
-      source: "ORCHESTRATOR_RED_CHECK"
+      triageLogId: log.id,
+      actorId: "ORCHESTRATOR"
     });
     logged += 1;
   }

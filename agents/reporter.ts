@@ -209,7 +209,11 @@ export async function sendReportEmail(
   let approvalOk = false;
   let approvalReason = "Email mock: pengiriman nyata tidak diminta.";
   if (outboundRequested) {
-    const approval = await verifyApproval(approvalId, "REPORT", resourceId);
+    const approval = await verifyApproval(approvalId, "REPORT", resourceId, {
+      channels: ["EMAIL"],
+      actionKey: `email:${recipient}`,
+      actorId: undefined
+    });
     approvalOk = approval.ok;
     approvalReason = approval.reason;
   }

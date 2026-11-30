@@ -5,7 +5,7 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
 import { auditAccess } from "@/agents/securityGuard";
 import { normalizeRole, type Role } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
@@ -26,11 +26,41 @@ export interface ApiAuditInput {
   requestId?: string;
 }
 
-function trustedProxies(): string[] {
-  return (process.env.TRUST_PROXY ?? "")
+interface ProxyTrust {
+  wildcard: boolean;
+  list: BlockList | null;
+}
+
+/** TRUST_PROXY menerima IP/CIDR proxy yang benar-benar kita kontrol. */
+function proxyTrust(): ProxyTrust {
+  const list = new BlockList();
+  let wildcard = false;
+  let validEntries = 0;
+
+  for (const entry of (process.env.TRUST_PROXY ?? "")
     .split(",")
     .map((item) => item.trim())
-    .filter(Boolean);
+    .filter(Boolean)) {
+    if (entry === "*") {
+      wildcard = true;
+      continue;
+    }
+    try {
+      if (entry.includes("/")) {
+        const [address, prefix] = entry.split("/");
+        list.addSubnet(address, Number(prefix));
+      } else if (isIP(entry)) {
+        list.addAddress(entry);
+      } else {
+        continue;
+      }
+      validEntries += 1;
+    } catch {
+      // Entri tidak valid diabaikan; jangan pernah jatuh ke trust-all.
+    }
+  }
+
+  return { wildcard, list: validEntries > 0 ? list : null };
 }
 
 type HeaderBag = Headers | Record<string, string | string[] | undefined>;
@@ -41,27 +71,55 @@ function headerValue(headers: HeaderBag, name: string): string | null {
   return Array.isArray(raw) ? (raw[0] ?? null) : (raw ?? null);
 }
 
-function cleanIp(value: string | null | undefined): string | null {
+function normalizeIp(value: string | null | undefined): string | null {
   if (!value) return null;
-  const candidate = value.split(",")[0]?.trim() ?? "";
-  if (!candidate || candidate.length > 45) return null;
-  return isIP(candidate) ? candidate : null;
+  let candidate = value.trim();
+  if (candidate.startsWith("[")) {
+    const end = candidate.indexOf("]");
+    if (end < 0) return null;
+    candidate = candidate.slice(1, end);
+  } else {
+    const parts = candidate.split(":");
+    if (parts.length === 2 && isIP(parts[0] ?? "")) candidate = parts[0] ?? "";
+  }
+  if (!candidate || candidate.length > 45 || !isIP(candidate)) return null;
+  return candidate;
 }
 
 /**
  * Header forwarding hanya dipercaya bila TRUST_PROXY dikonfigurasi.
- * Tanpa TRUST_PROXY, header klien diabaikan untuk mencegah spoofing IP audit/rate-limit.
- * Saat memakai reverse proxy, set TRUST_PROXY ke IP proxy tepercaya (atau '*'
- * hanya jika jaringan benar-benar menjamin semua request lewat proxy tepercaya).
+ *
+ * - Kosong/invalid: semua header diabaikan ("unknown"), mencegah spoofing.
+ * - IP/CIDR: X-Forwarded-For dibaca dari kanan ke kiri. Proxy yang benar
+ *   mengkonfigurasi `proxy_add_x_forwarded_for` akan menambahkan IP klien nyata
+ *   di ujung kanan (nilai ini tidak bisa dikontrol klien). Hop yang termasuk
+ *   TRUST_PROXY dilewati; hop pertama di luar daftar itulah IP klien.
+ * - "*": mempercayai XFF/X-Real-IP apa adanya. Hanya aman bila edge network
+ *   menjamin header klien dihapus sebelum masuk ke aplikasi.
  */
 export function getRequestIp(source: Request | HeaderBag): string {
   const headers = source instanceof Request ? source.headers : source;
-  const proxies = trustedProxies();
-  if (proxies.length === 0) return "unknown";
+  const trust = proxyTrust();
 
-  const forwarded = cleanIp(headerValue(headers, "x-forwarded-for"));
-  const realIp = cleanIp(headerValue(headers, "x-real-ip"));
-  return forwarded ?? realIp ?? "unknown";
+  if (trust.wildcard) {
+    const forwarded = headerValue(headers, "x-forwarded-for");
+    const firstHop = forwarded ? forwarded.split(",")[0] : null;
+    return normalizeIp(firstHop) ?? normalizeIp(headerValue(headers, "x-real-ip")) ?? "unknown";
+  }
+
+  if (!trust.list) return "unknown";
+  const forwarded = headerValue(headers, "x-forwarded-for");
+  if (!forwarded) return "unknown";
+
+  const hops = forwarded.split(",").map((hop) => normalizeIp(hop));
+  let index = hops.length - 1;
+  if (index < 0 || hops[index] === null) return "unknown";
+
+  while (index >= 0 && hops[index] !== null && trust.list.check(hops[index] as string)) {
+    index -= 1;
+  }
+  if (index < 0) return "unknown";
+  return hops[index] as string;
 }
 
 export async function ensureSystemActor(): Promise<string> {

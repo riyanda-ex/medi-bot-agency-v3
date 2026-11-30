@@ -5,6 +5,7 @@ import { runUrgentTriage } from "@/agents/urgentCaller";
 import { writeAgentLog } from "@/lib/agentLog";
 import { auditApiAccess } from "@/lib/audit";
 import { logger } from "@/lib/logger";
+import { clinicalValidationStatus } from "@/lib/env";
 import {
   createApiContext,
   deny,
@@ -119,6 +120,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     latencyMs: Date.now() - ctx.startedAt,
     visitId: visit.id,
     patientName: patient.name,
+    // Transparansi: konsumen UI/API tahu apakah aturan ini sudah divalidasi klinis.
+    clinicalValidation: clinicalValidationStatus(),
     requestId: ctx.requestId
   });
 }

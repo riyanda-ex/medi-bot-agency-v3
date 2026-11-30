@@ -53,13 +53,25 @@ function getRedis(): Redis | null {
   return redis;
 }
 
+/** Di produksi dengan Redis terkonfigurasi, fallback memory tidak boleh diam-diam dipakai. */
+function redisFailClosed(): boolean {
+  return isProductionRuntime() && shouldUseRedis() && process.env.RATE_LIMIT_FAIL_OPEN !== "true";
+}
+
+function redisUnavailableResult(): RateLimitResult {
+  logger.warn("rate_limit.redis_unavailable", {
+    detail: "Redis tidak tersedia; permintaan ditolak (fail-closed)."
+  });
+  return { allowed: false, remaining: 0, retryAfterSeconds: 30, backend: "redis" };
+}
+
 async function checkRedisRateLimit(
   key: string,
   limit: number,
   windowMs: number
 ): Promise<RateLimitResult | null> {
   const client = getRedis();
-  if (!client) return null;
+  if (!client) return redisFailClosed() ? redisUnavailableResult() : null;
   try {
     if (client.status === "wait") await client.connect();
     const redisKey = `rl:${key}`;
@@ -83,7 +95,7 @@ async function checkRedisRateLimit(
       client.disconnect();
     } catch {}
     redis = null;
-    return null;
+    return redisFailClosed() ? redisUnavailableResult() : null;
   }
 }
 

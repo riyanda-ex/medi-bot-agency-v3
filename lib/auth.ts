@@ -7,14 +7,13 @@ import { normalizeRole, TIDAK_AKTIF } from "@/lib/rbac";
 import { assertSecureEnvironment } from "@/lib/env";
 import { checkRateLimit, pruneRateLimits } from "@/lib/rateLimit";
 import { getRequestIp, recordAuthFailure } from "@/lib/audit";
+import { loginRateKeys } from "@/lib/loginRateLimit";
 
 const credentialsSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1).max(200)
 });
 
-const LOGIN_LIMIT = 8;
-const LOGIN_WINDOW_MS = 5 * 60_000;
 // Hash dummy dipakai saat email tidak ada agar waktu respons tidak membedakan
 // antara "email tidak terdaftar" dan "kata sandi salah".
 const DUMMY_HASH = bcrypt.hashSync("timing-equalizer-not-a-real-password", 10);
@@ -35,12 +34,18 @@ export const authOptions: NextAuthOptions = {
         const email = parsed.data.email.trim().toLowerCase();
         const headers = (request?.headers ?? {}) as Record<string, string | string[] | undefined>;
         const ip = getRequestIp(headers);
-        const rateKey = `login:${ip}:${email}`;
         pruneRateLimits();
-        const rate = await checkRateLimit(rateKey, LOGIN_LIMIT, LOGIN_WINDOW_MS);
-        if (!rate.allowed) {
+        const checks = await Promise.all(
+          loginRateKeys(email, ip).map(async (item) => ({
+            scope: item.scope,
+            result: await checkRateLimit(item.key, item.limit, item.windowMs)
+          }))
+        );
+        const limited = checks.find((item) => !item.result.allowed);
+        if (limited) {
           console.warn(
-            `[AUTH] Login dibatasi untuk ${email} dari ${ip}, coba lagi ${rate.retryAfterSeconds}s.`
+            `[AUTH] Login dibatasi (${limited.scope}) untuk ${email} dari ${ip}, ` +
+              `coba lagi ${limited.result.retryAfterSeconds}s.`
           );
           await recordAuthFailure({ email, ip, reason: "RATE_LIMITED" });
           return null;

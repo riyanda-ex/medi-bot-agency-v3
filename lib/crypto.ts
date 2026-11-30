@@ -78,6 +78,11 @@ function signingKey(): Buffer {
   const acceptable = (value: string | null | undefined): boolean =>
     Buffer.byteLength(value ?? "", "utf8") >= 32 &&
     (production ? isProductionSecret(value) : !isPlaceholderSecret(value));
+  if (production && !acceptable(secret) && !acceptable(fieldKey)) {
+    throw new Error(
+      "Produksi menolak kunci HMAC DEV. NEXTAUTH_SECRET atau FIELD_ENCRYPTION_KEY wajib kunci acak minimal 32 byte."
+    );
+  }
   const material = acceptable(secret)
     ? (secret as string)
     : acceptable(fieldKey)
