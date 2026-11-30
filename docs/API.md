@@ -31,6 +31,7 @@ All API routes are under `app/api/*`. Mutating endpoints should be called same-o
   the healthcheck target used by `docker-compose.yml`.
 - Privacy endpoints:
   - `GET/PUT /api/me/consent` — consent state and 25-year retention (`legalHold`, `dsrSlaHours`).
+    Patient UI: `/consent`; staff with object access: `/consent?patientId=<ID>`.
   - `GET/POST /api/me/privacy-requests` — patient's own tickets; new tickets carry a 72 h SLA.
   - `GET/PATCH /api/privacy-requests/[id]` — ADMIN-only verification/closure;
     deletion/anonymisation requires an approved ticket, consent `REVOKED` (or non-null

@@ -11,6 +11,13 @@ export type Role = (typeof ROLES)[number];
 /** Peran fail-closed untuk sesi tidak sah atau peran yang tidak dikenal. */
 export const TIDAK_AKTIF: Role = "TIDAK_AKTIF";
 
+/** Peran dengan akses PHI penuh dan wewenang approval/manejemen akun. */
+export const PRIVILEGED_ROLES = ["ADMIN", "DOKTER"] as const;
+
+export function isPrivilegedRole(role: unknown): boolean {
+  return PRIVILEGED_ROLES.includes(role as (typeof PRIVILEGED_ROLES)[number]);
+}
+
 export const PERMISSIONS: Record<Role, readonly string[]> = {
   ADMIN: [
     "patient:read",

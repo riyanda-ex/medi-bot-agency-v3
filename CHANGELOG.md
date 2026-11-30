@@ -26,6 +26,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Audit signature verification (`npm run audit:verify`), metrics endpoint, smoke load check with
   p95 SLO, cursor pagination, streaming report downloads, and BullMQ DLQ inspection/replay.
 - Non-technical `docs/STAFF-GUIDE.md` and signable `docs/SOP-KLINIK.md` draft.
+- Mandatory MFA for privileged roles via `REQUIRE_MFA_FOR_PRIVILEGED` (always on in production),
+  propagated through JWT/session/proxy/API guards with an enrollment-only escape route.
+- Patient self-service consent page at `/consent`, backed by `/api/me/consent`.
+- `npm run preflight:production` configuration gate and `docs/EXTERNAL-ACCEPTANCE.md` runbook for
+  evidence that code cannot fabricate (signatures, DPA, KMS/SIEM, pentest, clinical validation).
+- `npm run prisma:check` plus npm lifecycle hooks that reconcile the generated Prisma client with
+  `DATABASE_URL`; the Docker image now builds the PostgreSQL client explicitly.
+- `.env` loading for E2E/queue/screenshot/load scripts without overriding real environment values.
 
 ### Changed — Operations
 
@@ -33,8 +41,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Compose now checks `/api/ready`, gates app/worker on migrations and readiness, adds volumes and opt-in `ha` profile.
 - CI pins actions to commit SHAs and uses Node 24 + npm 11.20.0 with CI-only throwaway values.
 - Seed requires `ALLOW_DESTRUCTIVE_SEED=1` in dev/test and never runs in production; passwords come from `SEED_ADMIN_PASSWORD`.
-- Node baseline raised to 24 (`package.json`, `.nvmrc`, badges); 21 Prisma models and 148 tests.
-- CI coverage baseline: 53.60% statements, 49.88% branches, 65.63% functions, 54.97% lines.
+- Node baseline raised to 24 (`package.json`, `.nvmrc`, badges); 21 Prisma models and 156 tests.
+- CI coverage baseline: 56.15% statements, 52.95% branches, 67.27% functions, 57.82% lines.
 
 ### Security
 

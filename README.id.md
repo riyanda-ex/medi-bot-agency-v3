@@ -44,8 +44,11 @@ MediBot Clinical Operations Platform adalah sistem Next.js App Router yang mengo
 - **Gerbang approval manusia**: aksi outbound nyata memerlukan approval DOKTER/ADMIN (HMAC-signed, TTL 30 menit).
 - **Auditabilitas**: catatan audit bertanda tangan untuk akses API, penolakan, approval, dan aksi penting.
 - **Pelaporan**: laporan harian PDF/Excel dengan unduhan streaming dan pembatasan di folder `reports/`.
-- **Privasi & akun**: MFA TOTP, tautan reset sekali pakai, retensi klinis 25 tahun, tiket hak subjek data
+- **Privasi & akun**: MFA TOTP (wajib untuk ADMIN/DOKTER di produksi), halaman consent pasien
+  self-service, tautan reset sekali pakai, retensi klinis 25 tahun, tiket hak subjek data
   dengan SLA 72 jam, legal hold, dan pencabutan sesi oleh admin.
+- **Gerbang deployment**: `npm run preflight:production` memeriksa konfigurasi yang bisa dibuktikan
+  dan mencantumkan bukti manual yang masih wajib disiapkan operator.
 - **Default aman**: provider WhatsApp/telepon/email mock, tidak ada kunci asli di repo, outbound dimatikan secara default.
 
 ## Postur Keamanan
@@ -131,10 +134,12 @@ Daftar lengkap (sumber: [`package.json`](package.json)):
 | `npm run verify:agents`        | Smoke-test agent dan DB.                                                |
 | `npm run queue:worker`         | Jalankan worker BullMQ (butuh `QUEUE_MODE=redis`).                      |
 | `npm run e2e`                  | Jalankan cek HTTP E2E terhadap server berjalan.                         |
-| `npm run queue:check`          | Verifikasi queue Redis mengembalikan 202 + `jobId`.                     |
-| `npm run queue:replay`         | Lihat/replay job gagal dari DLQ (`--list` atau `<jobId>`).              |
+| `npm run queue:check`          | Verifikasi queue: 202 + `jobId` (Redis) atau 200 (sync).                |
+| `npm run queue:replay`         | Lihat/replay DLQ; `--list` aman di mode sync dan melaporkan DLQ kosong. |
+| `npm run prisma:check`         | Regenerate client Prisma bila provider `DATABASE_URL` berubah.          |
 | `npm run prisma:generate`      | Generate Prisma client dari schema SQLite.                              |
 | `npm run prisma:generate:pg`   | Sinkronkan schema PostgreSQL dan generate client-nya.                   |
+| `npm run preflight:production` | Cek konfigurasi produksi fail-fast + daftar bukti manual.               |
 | `npm run db:push`              | Push schema SQLite (hanya dev lokal).                                   |
 | `npm run db:migrate:dev`       | Buat/terapkan migrasi SQLite development.                               |
 | `npm run db:migrate:deploy`    | Terapkan migrasi SQLite (DB baru).                                      |
@@ -160,6 +165,9 @@ Daftar lengkap (sumber: [`package.json`](package.json)):
 
 Produksi memakai migrasi (`npm run db:migrate:deploy:pg` atau service `migrate` di compose).
 **Jangan** pakai `prisma db push` maupun `npm run db:setup:pg` pada data produksi.
+Kedua script generate menulis ke `generated/prisma`; `npm run prisma:check` menyelaraskan client
+dengan `DATABASE_URL`. Jalankan itu (atau `prisma:generate:pg`) sebelum build host-managed;
+image container sudah membawa client PostgreSQL.
 
 ## Struktur Proyek
 
@@ -182,19 +190,20 @@ docs/        Arsitektur, API, struktur, checklist produksi, ADR
 
 Salin `.env.example` ke `.env`. Variabel penting:
 
-| Variabel                 | Default      | Tujuan                                              |
-| ------------------------ | ------------ | --------------------------------------------------- |
-| `WHATSAPP_PROVIDER`      | `mock`       | `mock`, `fonnte`, `wablas`                          |
-| `PHONE_PROVIDER`         | `mock`       | `mock`, `twilio`                                    |
-| `ALLOW_REAL_OUTBOUND`    | `false`      | Aktifkan outbound nyata hanya dengan gate approval. |
-| `REQUIRE_HUMAN_APPROVAL` | `true`       | Wajib untuk outbound nyata; dipaksa di produksi.    |
-| `QUEUE_MODE`             | `sync`       | `sync` atau `redis`.                                |
-| `REDIS_URL`              | -            | Wajib untuk mode queue Redis.                       |
-| `TRUST_PROXY`            | kosong       | IP proxy tepercaya untuk forwarded client IP.       |
-| `SYNC_MODE`              | `true` (dev) | Harus `false` di produksi.                          |
-| `RATE_LIMIT_MODE`        | `auto`       | `auto`, `memory`, `redis` untuk rate limiter.       |
-| `APP_SIGNING_KEY`        | kosong       | Wajib di produksi; kunci HMAC terpisah.             |
-| `METRICS_TOKEN`          | kosong       | Bearer token `/api/metrics`; kosong = nonaktif.     |
+| Variabel                     | Default       | Tujuan                                              |
+| ---------------------------- | ------------- | --------------------------------------------------- |
+| `WHATSAPP_PROVIDER`          | `mock`        | `mock`, `fonnte`, `wablas`                          |
+| `PHONE_PROVIDER`             | `mock`        | `mock`, `twilio`                                    |
+| `ALLOW_REAL_OUTBOUND`        | `false`       | Aktifkan outbound nyata hanya dengan gate approval. |
+| `REQUIRE_HUMAN_APPROVAL`     | `true`        | Wajib untuk outbound nyata; dipaksa di produksi.    |
+| `REQUIRE_MFA_FOR_PRIVILEGED` | `false` (dev) | MFA wajib ADMIN/DOKTER; dipaksa aktif di produksi.  |
+| `QUEUE_MODE`                 | `sync`        | `sync` atau `redis`.                                |
+| `REDIS_URL`                  | -             | Wajib untuk mode queue Redis.                       |
+| `TRUST_PROXY`                | kosong        | IP proxy tepercaya untuk forwarded client IP.       |
+| `SYNC_MODE`                  | `true` (dev)  | Harus `false` di produksi.                          |
+| `RATE_LIMIT_MODE`            | `auto`        | `auto`, `memory`, `redis` untuk rate limiter.       |
+| `APP_SIGNING_KEY`            | kosong        | Wajib di produksi; kunci HMAC terpisah.             |
+| `METRICS_TOKEN`              | kosong        | Bearer token `/api/metrics`; kosong = nonaktif.     |
 
 Lihat `.env.example` untuk daftar lengkap.
 
@@ -222,6 +231,7 @@ lalu build dan jalankan server serta worker secara terpisah. Healthcheck app mem
 - [`docs/API.md`](docs/API.md) — ringkasan endpoint API.
 - [`docs/STRUCTURE.md`](docs/STRUCTURE.md) — layout repo dan aturan penempatan.
 - [`docs/PRODUCTION-CHECKLIST.md`](docs/PRODUCTION-CHECKLIST.md) — checklist hardening deployment.
+- [`docs/EXTERNAL-ACCEPTANCE.md`](docs/EXTERNAL-ACCEPTANCE.md) — status jujur + templat tanda tangan/bukti eksternal.
 - [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) — model ancaman STRIDE.
 - [`docs/PRIVACY-DATA-HANDLING.md`](docs/PRIVACY-DATA-HANDLING.md) — penanganan data/privasi.
 - [`docs/DATA-LIFECYCLE.md`](docs/DATA-LIFECYCLE.md) — state machine consent/penghapusan dan backup.

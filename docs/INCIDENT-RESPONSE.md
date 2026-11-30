@@ -15,6 +15,13 @@
 5. **Recover**: restore safe service, monitor for recurrence, confirm backups/integrity.
 6. **Notify**: follow legal/compliance obligations (UU PDP/regulatory/contractual).
 
+## Alerting & on-call (operator-owned)
+
+Code prepares the signals but does not provision a pager or SIEM. Configure routing for auth
+failures, approval denials, consent revocation followed by outbound attempts, `audit:verify`
+failures, DLQ depth, and `/api/ready` 503s. Record the rota, escalation timings, and a dated
+tabletop exercise in [`EXTERNAL-ACCEPTANCE.md`](EXTERNAL-ACCEPTANCE.md). **Status: not active.**
+
 ## Communication
 
 - Security contact per [SECURITY.md](../SECURITY.md).

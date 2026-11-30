@@ -76,6 +76,9 @@ export default async function DashboardPage() {
           <Link className="rounded border px-3 py-2 hover:bg-muted" href="/reports">
             Laporan
           </Link>
+          <Link className="rounded border px-3 py-2 hover:bg-muted" href="/consent">
+            Consent
+          </Link>
           <Link className="rounded border px-3 py-2 hover:bg-muted" href="/security">
             Keamanan
           </Link>

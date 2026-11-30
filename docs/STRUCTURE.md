@@ -11,7 +11,7 @@ This document describes the intended structure of MediBot Clinical Operations Pl
 | `lib/`        | Shared runtime infrastructure: auth, RBAC, env, crypto, audit, queue, guards. |
 | `components/` | Reusable UI components.                                                       |
 | `prisma/`     | Prisma schema, migrations/DB push target, seed.                               |
-| `scripts/`    | Operational scripts (worker, E2E, queue check, schema sync).                  |
+| `scripts/`    | Operational scripts (worker, E2E, queue check, Prisma reconcile, preflight).  |
 | `tests/`      | Vitest tests.                                                                 |
 | `fixes/`      | Bug-hunter artifacts/helpers and their tests.                                 |
 | `reports/`    | Generated report outputs (gitignored).                                        |

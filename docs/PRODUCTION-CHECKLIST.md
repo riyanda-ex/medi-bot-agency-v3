@@ -2,6 +2,10 @@
 
 Use this before exposing MediBot Clinical Operations Platform to real users or clinical data.
 
+Run `npm run preflight:production` first. It fails on provable configuration gaps and prints
+`[MANUAL]` items; those are **not** ticked by code and require named owner evidence. See
+[`EXTERNAL-ACCEPTANCE.md`](EXTERNAL-ACCEPTANCE.md) for sign-off templates and status.
+
 ## Configuration
 
 - [ ] `NODE_ENV=production`
@@ -12,6 +16,7 @@ Use this before exposing MediBot Clinical Operations Platform to real users or c
 - [ ] `METRICS_TOKEN` set from secret manager before enabling `/api/metrics` scraping
 - [ ] `SYNC_MODE=false`
 - [ ] `REQUIRE_HUMAN_APPROVAL=true`
+- [ ] `REQUIRE_MFA_FOR_PRIVILEGED=true` (enforced by code in production; dev/test opt-in)
 - [ ] `ALLOW_REAL_OUTBOUND=false` unless explicitly approved
 - [ ] Seed never run in production: `assertDestructiveSeedAllowed()` blocks it even if flags are set
 - [ ] `ALLOW_DESTRUCTIVE_SEED` unset/`0` in production; seed limited to development/test
@@ -26,6 +31,7 @@ Use this before exposing MediBot Clinical Operations Platform to real users or c
 - [ ] App, PostgreSQL, Redis not exposed publicly; private network/firewall rules
 - [ ] Redis password enabled; TLS/rediss for non-local/public paths
 - [ ] PostgreSQL migrations deployed with `prisma/postgres.config.ts`; no `db push` on production data
+- [ ] Generated Prisma client provider is `postgresql` (`npm run prisma:generate:pg` before build)
 - [ ] Backups encrypted with KMS-managed keys, retained per policy, restore drill recorded
 - [ ] Secret manager/KMS used for secrets; `FIELD_ENCRYPTION_KEY_PREVIOUS` rotation runbook tested
 - [ ] Docker image runs as non-root with dumb-init; `/api/ready` used for healthchecks
@@ -48,10 +54,12 @@ Use this before exposing MediBot Clinical Operations Platform to real users or c
 ## Compliance / Operations
 
 - [ ] UU PDP/privacy review, consent (`PENDING/GRANTED/REVOKED`), 25-year retention, DPA with providers
+      (**not signed yet — external blocker; see `EXTERNAL-ACCEPTANCE.md`**)
 - [ ] DSR tickets answered within 72 h; `npm run retention:sweep` scheduled and reviewed
 - [ ] Deletion/anonymization workflow tested; clinical facts preserved and legal hold respected
 - [ ] Report `sentAt`/`expiresAt` purge tested; backup expiry aligned with data lifecycle
 - [ ] Incident response runbook and on-call alerting
 - [ ] Admin session revoke/password reset/MFA process enforced for privileged accounts
-- [ ] Clinic SOP signed and triage thresholds clinically validated (external sign-off)
+- [ ] Clinic SOP signed and triage thresholds clinically validated (**not signed/validated yet —
+      external blocker; do not mark complete without dated signature and clinical sign-off**)
 - [ ] Change management: PR review, CI required, protected `main`

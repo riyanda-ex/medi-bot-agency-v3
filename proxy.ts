@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
-import { isProxySessionValid } from "@/lib/sessionGuard";
+import { getProxySessionState } from "@/lib/sessionGuard";
 
 function buildCsp(nonce: string, isDev: boolean): string {
   const script = [`'self'`, `'nonce-${nonce}'`, "'strict-dynamic'"];
@@ -70,9 +70,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   requestHeaders.set("x-request-id", requestId);
 
   const { pathname } = request.nextUrl;
-  const protectedPath = ["/dashboard", "/triage", "/reports", "/audit"].some((p) =>
-    pathname.startsWith(p)
-  );
+  const protectedPath = [
+    "/dashboard",
+    "/triage",
+    "/reports",
+    "/audit",
+    "/consent",
+    "/security"
+  ].some((p) => pathname.startsWith(p));
 
   let response: NextResponse;
   if (protectedPath) {
@@ -81,15 +86,16 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
       cookieName: sessionCookieName(request)
     });
-    if (!token || !(await isProxySessionValid(token))) {
+    const state = await getProxySessionState(token);
+    if (!state.valid) {
       response = NextResponse.redirect(new URL("/login?error=sesi", request.url));
+    } else if (state.mfaPending && !pathname.startsWith("/security")) {
+      // Tetap izinkan /security agar peran privileged bisa enrol MFA tanpa lockout.
+      response = NextResponse.redirect(new URL("/security?error=mfa", request.url));
+    } else if (pathname.startsWith("/audit") && state.role !== "ADMIN") {
+      response = NextResponse.redirect(new URL("/dashboard?error=akses", request.url));
     } else {
-      const role = String(token.role ?? "TIDAK_AKTIF");
-      if (pathname.startsWith("/audit") && role !== "ADMIN") {
-        response = NextResponse.redirect(new URL("/dashboard?error=akses", request.url));
-      } else {
-        response = NextResponse.next({ request: { headers: requestHeaders } });
-      }
+      response = NextResponse.next({ request: { headers: requestHeaders } });
     }
   } else {
     response = NextResponse.next({ request: { headers: requestHeaders } });

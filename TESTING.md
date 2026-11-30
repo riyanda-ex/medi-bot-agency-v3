@@ -67,7 +67,8 @@ npm audit --audit-level=high
 ## 5. End-to-end otomatis
 
 Untuk pengujian lokal dengan `.env` bawaan (kunci DEV + `SYNC_MODE=true`), jalankan server
-development lalu E2E:
+development lalu E2E. Skrip `e2e-check.mjs` memuat `.env` otomatis; variabel environment asli
+(CI/operator) tetap menang tanpa override:
 
 ```powershell
 npm run dev
@@ -82,13 +83,26 @@ Bila ingin menjalankan E2E terhadap build produksi, siapkan environment produksi
 database sesuai kunci tersebut. Seed produksi tetap diblokir. CI melakukan ini dengan nilai
 throwaway khusus CI (Node 24 + npm 11.20.0, action dipin ke SHA).
 
-Kredensial dapat dioverride lewat `E2E_DOCTOR_EMAIL`, `E2E_RECEPTIONIST_EMAIL`,
-`E2E_ADMIN_EMAIL`, `E2E_PATIENT_EMAIL`, dan `E2E_PASSWORD`.
+Kredensial berasal dari `.env` dan dapat dioverride lewat `E2E_DOCTOR_EMAIL`,
+`E2E_RECEPTIONIST_EMAIL`, `E2E_ADMIN_EMAIL`, `E2E_PATIENT_EMAIL`, dan `E2E_PASSWORD`.
+`npm run e2e`, `queue:check`, `perf:check`, dan `capture-screenshots` memuat `.env` dengan aturan
+yang sama.
 
 E2E memverifikasi: login empat peran, 20 pasien, teks diagnosis DOKTER dan ketiadaannya untuk
 RESEPSIONIS, endpoint rekam medis berbasis peran, `/api/me`, chatbot, 190/120 → MERAH < 5 detik,
 simulasi 4 log urgent, **generate laporan sebelum download**, PDF/Excel valid, blokir laporan
 untuk RESEPSIONIS, dan Manual Run 6/6 agent `SUCCESS`.
+
+Pemeriksaan manual tambahan (belum termasuk skrip E2E):
+
+- Login PASIEN, buka `/consent`, berikan lalu cabut consent. Status berubah menjadi `GRANTED`
+  lalu `REVOKED`, tiket `CONSENT_WITHDRAWAL` dibuat, dan baris audit
+  `CONSENT_GRANTED`/`CONSENT_REVOKED` tercatat.
+- Login DOKTER/ADMIN dengan `REQUIRE_MFA_FOR_PRIVILEGED=true`. Sebelum enrolasi, halaman selain
+  `/security` dialihkan ke `/security?error=mfa`. Pasang TOTP, logout, lalu login ulang memakai kode TOTP;
+  kode pemulihan sekali pakai juga diuji.
+- `npm run queue:replay -- --list` di mode sync harus keluar dengan `mode: "sync"`, `jobs: []`,
+  exit code 0 (bukan error).
 
 Smoke test agent tanpa HTTP:
 
@@ -106,13 +120,21 @@ Bug Hunter) plus pemeriksaan database; Orchestrator diuji lewat Manual Run/E2E.
 # Set DATABASE_URL PostgreSQL, QUEUE_MODE=redis, RATE_LIMIT_MODE=redis,
 # REDIS_URL=redis://:<password>@localhost:6379,
 # NEXTAUTH_SECRET dan FIELD_ENCRYPTION_KEY minimal 32 byte acak.
-npm run prisma:generate:pg
 npx prisma migrate deploy --config prisma/postgres.config.ts
+npm run prisma:generate:pg
 npm run db:seed
 npm run build
+npm run preflight:production
 npm run queue:worker
 # Atau menjalankan seluruh stack: docker compose --profile app up -d
 ```
+
+`prisma:generate:pg` mengganti client di `generated/prisma`; hook `prisma:check` sebelum
+`dev`/`verify:agents`/`e2e`/`queue:check`/`queue:worker` menyelaraskannya kembali dengan
+`DATABASE_URL`. Untuk build produksi host-managed, generate client PostgreSQL **sebelum** build
+(atau pastikan `npm run prisma:check` sudah dijalankan). Image Docker melakukan ini di stage `deps`.
+`preflight:production` tidak mengganti data dan tidak pernah mencentang bukti manual; lihat
+[`docs/EXTERNAL-ACCEPTANCE.md`](docs/EXTERNAL-ACCEPTANCE.md).
 
 Verifikasi producer/worker terpisah:
 

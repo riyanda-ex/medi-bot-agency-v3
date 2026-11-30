@@ -28,11 +28,13 @@ npm run build
 npm audit --audit-level=high
 ```
 
-For API/queue changes, also run relevant checks:
+For API/queue changes, also run relevant checks. Ensure `.env` exists first; operational scripts
+load it without overriding real environment values:
 
 ```powershell
 npm run e2e
 npm run queue:check
+npm run queue:replay -- --list
 ```
 
 ## Pull Request Guidelines

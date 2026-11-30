@@ -13,8 +13,13 @@ FROM base AS deps
 ENV NODE_ENV=development
 COPY package.json package-lock.json .npmrc prisma7.config.ts ./
 COPY prisma ./prisma
-ENV DATABASE_URL="file:./dev.db"
-RUN npm ci --ignore-scripts && npx prisma generate --schema prisma/schema.prisma
+COPY scripts ./scripts
+# Image produksi memakai PostgreSQL, jadi client yang dibungkus juga PostgreSQL.
+# Generate tidak membutuhkan koneksi DB; URL placeholder hanya dipakai Prisma CLI.
+ENV DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/medibot?schema=public"
+RUN npm ci --ignore-scripts \
+    && node scripts/sync-postgres-schema.mjs \
+    && npx prisma generate --schema prisma/schema.postgres.prisma
 
 FROM base AS builder
 ENV NODE_ENV=production

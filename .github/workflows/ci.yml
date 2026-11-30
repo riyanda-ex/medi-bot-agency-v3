@@ -58,6 +58,49 @@ jobs:
           name: coverage-windows
           path: coverage
 
+  preflight-config:
+    name: Preflight konfigurasi produksi (self-test)
+    runs-on: ubuntu-latest
+    env:
+      CI: "true"
+      NEXTAUTH_URL: https://ci.medibot.invalid
+      NEXTAUTH_SECRET: Zk9pQ2xVnM4dR7sY1uJ6hB3tK8wE5aN0cF2oL9zX4vU
+      FIELD_ENCRYPTION_KEY: Vm8tR5xQ2pL7nB4sW1yK9dJ6hF3aN0cE8uZ1oX5vT7qR
+      APP_SIGNING_KEY: Qw7uJ4mZ1pX6vB9yT3nK8hD2rF5aL0cS
+      DATABASE_URL: postgresql://medibot:Zk9pQ2xVnM4dR7sY1uJ6hB3tK8wE5aN0cF2oL9zX4vU@localhost:5432/medibot?schema=public
+      QUEUE_MODE: redis
+      REDIS_URL: redis://:Vm8tR5xQ2pL7nB4sW1yK9dJ6hF3aN0cE8uZ1oX5vT7qR@localhost:6379
+      RATE_LIMIT_MODE: redis
+      SYNC_MODE: "false"
+      REQUIRE_HUMAN_APPROVAL: "true"
+      REQUIRE_MFA_FOR_PRIVILEGED: "true"
+      METRICS_ENABLED: "false"
+      SMTP_HOST: smtp.ci.invalid
+      SMTP_PORT: "587"
+      SMTP_USER: ci-user
+      SMTP_PASS: ci-pass
+      SMTP_FROM: medibot@ci.invalid
+      TRUST_PROXY: 127.0.0.1
+      PREFLIGHT_ALLOW_TEST_DOMAIN: "1"
+      # Nilai global untuk verify-windows bersifat dev-only dan ditimpa di sini.
+      ALLOW_DESTRUCTIVE_SEED: ""
+      SEED_ADMIN_PASSWORD: ""
+      POSTGRES_PASSWORD: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Pin npm sesuai packageManager
+        run: npm install -g npm@11.20.0
+      - run: npm ci
+      - run: npm run prisma:generate:pg
+      - name: Jalankan preflight
+        env:
+          NODE_ENV: production
+        run: npm run preflight:production
+
   verify-services:
     name: Verifikasi PostgreSQL + Redis + E2E
     runs-on: ubuntu-latest

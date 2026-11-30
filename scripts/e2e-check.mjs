@@ -1,3 +1,6 @@
+import "dotenv/config";
+
+// Environment asli (CI/operator) menang; .env hanya mengisi yang belum ada.
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const PASSWORD = process.env.E2E_PASSWORD;
 if (!PASSWORD) {

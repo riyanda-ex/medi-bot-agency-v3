@@ -44,8 +44,11 @@ MediBot Clinical Operations Platform is a Next.js App Router system that orchest
 - **Human approval gate**: real outbound actions require explicit DOKTER/ADMIN approval (HMAC-signed, 30-minute TTL).
 - **Auditability**: signed audit records for API access, denials, approvals, and critical actions.
 - **Reporting**: PDF/Excel daily reports with streaming downloads and containment under `reports/`.
-- **Privacy & account controls**: TOTP MFA, single-use reset links, 25-year clinical retention,
-  data-subject tickets with a 72 h SLA, legal hold, and admin session revocation.
+- **Privacy & account controls**: TOTP MFA (mandatory for ADMIN/DOKTER in production), a patient
+  self-service consent page, single-use reset links, 25-year clinical retention, data-subject
+  tickets with a 72 h SLA, legal hold, and admin session revocation.
+- **Deployment gate**: `npm run preflight:production` validates provable config and prints the
+  manual evidence still required from the clinic/operator.
 - **Safe defaults**: mock WhatsApp/phone/email providers, no real keys in repo, outbound disabled by default.
 
 ## Security Posture
@@ -120,49 +123,54 @@ Open `http://localhost:3000`.
 
 Complete script list (source: [`package.json`](package.json)):
 
-| Command                        | Description                                                               |
-| ------------------------------ | ------------------------------------------------------------------------- |
-| `npm run dev`                  | Start Next.js development server.                                         |
-| `npm run build`                | Create production build.                                                  |
-| `npm run prestart`             | Prepare standalone output (lifecycle hook for `start`).                   |
-| `npm run start`                | Start production server from `.next/standalone`.                          |
-| `npm run typecheck`            | Run TypeScript checks (TS6 alias).                                        |
-| `npm run typecheck:7`          | Run TS7 native compiler check.                                            |
-| `npm run test`                 | Run Vitest suite (`npm test` is equivalent).                              |
-| `npm run test:ci`              | Run Vitest with coverage in CI.                                           |
-| `npm run test:watch`           | Run Vitest in watch mode.                                                 |
-| `npm run verify:agents`        | Smoke-test agents and DB.                                                 |
-| `npm run queue:worker`         | Run BullMQ worker (requires `QUEUE_MODE=redis`).                          |
-| `npm run e2e`                  | Run HTTP E2E checks against a running server.                             |
-| `npm run queue:check`          | Verify Redis queue returns 202 + `jobId`.                                 |
-| `npm run queue:replay`         | List/replay failed BullMQ jobs from the DLQ (`--list` or `<jobId>`).      |
-| `npm run prisma:generate`      | Generate Prisma client from the SQLite schema.                            |
-| `npm run prisma:generate:pg`   | Sync PostgreSQL schema and generate its Prisma client.                    |
-| `npm run db:push`              | Push SQLite schema (local dev only).                                      |
-| `npm run db:migrate:dev`       | Create/apply an SQLite development migration.                             |
-| `npm run db:migrate:deploy`    | Apply SQLite migrations (fresh DB).                                       |
-| `npm run db:migrate:deploy:pg` | Apply PostgreSQL migrations via `prisma/postgres.config.ts` (production). |
-| `npm run db:backup:pg`         | `pg_dump` backup with retention pruning.                                  |
-| `npm run db:restore:pg`        | Confirmation-gated `pg_restore` (see docs).                               |
-| `npm run audit:verify`         | Verify HMAC signatures of persisted audit rows.                           |
-| `npm run retention:sweep`      | Realign 25-year retention and report overdue DSR tickets.                 |
-| `npm run perf:check`           | Smoke load test with p95/error-rate SLO.                                  |
-| `npm run db:seed`              | Seed dev/test data (destructive; guarded by env flags).                   |
-| `npm run db:setup`             | `prisma:generate` + `db:push` + `db:seed` (dev only).                     |
-| `npm run db:push:pg`           | Push PostgreSQL schema (dev/test only; never production).                 |
-| `npm run db:setup:pg`          | `prisma:generate:pg` + `db:push:pg` + `db:seed` (dev/test only).          |
-| `npm run db:studio`            | Open Prisma Studio.                                                       |
-| `npm run postinstall`          | Generate Prisma client automatically after install (lifecycle hook).      |
-| `npm run lint`                 | Run ESLint.                                                               |
-| `npm run lint:fix`             | Run ESLint with `--fix`.                                                  |
-| `npm run format`               | Run Prettier write.                                                       |
-| `npm run format:check`         | Check Prettier formatting.                                                |
-| `npm run test:coverage`        | Run Vitest with coverage.                                                 |
-| `npm run openapi:check`        | Validate `openapi.yaml` via `scripts/check-openapi.mjs`.                  |
-| `npm run verify:all`           | lint, format, both typechecks, tests, audit verify, build, OpenAPI check. |
+| Command                        | Description                                                                |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| `npm run dev`                  | Start Next.js development server.                                          |
+| `npm run build`                | Create production build.                                                   |
+| `npm run prestart`             | Prepare standalone output (lifecycle hook for `start`).                    |
+| `npm run start`                | Start production server from `.next/standalone`.                           |
+| `npm run typecheck`            | Run TypeScript checks (TS6 alias).                                         |
+| `npm run typecheck:7`          | Run TS7 native compiler check.                                             |
+| `npm run test`                 | Run Vitest suite (`npm test` is equivalent).                               |
+| `npm run test:ci`              | Run Vitest with coverage in CI.                                            |
+| `npm run test:watch`           | Run Vitest in watch mode.                                                  |
+| `npm run verify:agents`        | Smoke-test agents and DB.                                                  |
+| `npm run queue:worker`         | Run BullMQ worker (requires `QUEUE_MODE=redis`).                           |
+| `npm run e2e`                  | Run HTTP E2E checks against a running server.                              |
+| `npm run queue:check`          | Verify queue: 202 + `jobId` (Redis) or 200 (sync).                         |
+| `npm run queue:replay`         | List/replay DLQ jobs; `--list` is sync-safe and reports an empty DLQ.      |
+| `npm run prisma:check`         | Regenerate the Prisma client if `DATABASE_URL` provider changed.           |
+| `npm run prisma:generate`      | Generate Prisma client from the SQLite schema.                             |
+| `npm run prisma:generate:pg`   | Sync PostgreSQL schema and generate its Prisma client.                     |
+| `npm run preflight:production` | Fail-fast check of production configuration; prints manual evidence items. |
+| `npm run db:push`              | Push SQLite schema (local dev only).                                       |
+| `npm run db:migrate:dev`       | Create/apply an SQLite development migration.                              |
+| `npm run db:migrate:deploy`    | Apply SQLite migrations (fresh DB).                                        |
+| `npm run db:migrate:deploy:pg` | Apply PostgreSQL migrations via `prisma/postgres.config.ts` (production).  |
+| `npm run db:backup:pg`         | `pg_dump` backup with retention pruning.                                   |
+| `npm run db:restore:pg`        | Confirmation-gated `pg_restore` (see docs).                                |
+| `npm run audit:verify`         | Verify HMAC signatures of persisted audit rows.                            |
+| `npm run retention:sweep`      | Realign 25-year retention and report overdue DSR tickets.                  |
+| `npm run perf:check`           | Smoke load test with p95/error-rate SLO.                                   |
+| `npm run db:seed`              | Seed dev/test data (destructive; guarded by env flags).                    |
+| `npm run db:setup`             | `prisma:generate` + `db:push` + `db:seed` (dev only).                      |
+| `npm run db:push:pg`           | Push PostgreSQL schema (dev/test only; never production).                  |
+| `npm run db:setup:pg`          | `prisma:generate:pg` + `db:push:pg` + `db:seed` (dev/test only).           |
+| `npm run db:studio`            | Open Prisma Studio.                                                        |
+| `npm run postinstall`          | Generate Prisma client automatically after install (lifecycle hook).       |
+| `npm run lint`                 | Run ESLint.                                                                |
+| `npm run lint:fix`             | Run ESLint with `--fix`.                                                   |
+| `npm run format`               | Run Prettier write.                                                        |
+| `npm run format:check`         | Check Prettier formatting.                                                 |
+| `npm run test:coverage`        | Run Vitest with coverage.                                                  |
+| `npm run openapi:check`        | Validate `openapi.yaml` via `scripts/check-openapi.mjs`.                   |
+| `npm run verify:all`           | lint, format, both typechecks, tests, audit verify, build, OpenAPI check.  |
 
 Production deploys use migrations (`npm run db:migrate:deploy:pg` or the compose `migrate` service).
 Do **not** use `prisma db push` or `npm run db:setup:pg` on production data.
+Both generate scripts write to `generated/prisma`; `npm run prisma:check` reconciles the generated
+client with `DATABASE_URL`. Run it (or `prisma:generate:pg`) before a host-managed production build;
+the container image already ships the PostgreSQL client.
 
 ## Project Structure
 
@@ -185,21 +193,22 @@ docs/        Architecture, API, structure, production checklist
 
 Copy `.env.example` to `.env`. Key variables:
 
-| Variable                 | Default      | Purpose                                                    |
-| ------------------------ | ------------ | ---------------------------------------------------------- |
-| `WHATSAPP_PROVIDER`      | `mock`       | `mock`, `fonnte`, `wablas`                                 |
-| `PHONE_PROVIDER`         | `mock`       | `mock`, `twilio`                                           |
-| `ALLOW_REAL_OUTBOUND`    | `false`      | Enables real outbound providers only with approval gates.  |
-| `REQUIRE_HUMAN_APPROVAL` | `true`       | Required for real outbound; forced in production.          |
-| `QUEUE_MODE`             | `sync`       | `sync` or `redis`.                                         |
-| `REDIS_URL`              | -            | Required for Redis queue mode.                             |
-| `TRUST_PROXY`            | empty        | Trusted proxy IPs for forwarded client IP.                 |
-| `SYNC_MODE`              | `true` (dev) | Must be `false` in production.                             |
-| `RATE_LIMIT_MODE`        | `auto`       | Must be `redis` in production.                             |
-| `APP_SIGNING_KEY`        | empty        | Required in production; independent HMAC signing key.      |
-| `METRICS_TOKEN`          | empty        | Bearer token for `/api/metrics`; empty disables endpoint.  |
-| `ALLOW_DESTRUCTIVE_SEED` | `1` (dev)    | Required for seed deletes; never set in production.        |
-| `SEED_ADMIN_PASSWORD`    | dev default  | Password for seeded test users; random if omitted locally. |
+| Variable                     | Default       | Purpose                                                    |
+| ---------------------------- | ------------- | ---------------------------------------------------------- |
+| `WHATSAPP_PROVIDER`          | `mock`        | `mock`, `fonnte`, `wablas`                                 |
+| `PHONE_PROVIDER`             | `mock`        | `mock`, `twilio`                                           |
+| `ALLOW_REAL_OUTBOUND`        | `false`       | Enables real outbound providers only with approval gates.  |
+| `REQUIRE_HUMAN_APPROVAL`     | `true`        | Required for real outbound; forced in production.          |
+| `REQUIRE_MFA_FOR_PRIVILEGED` | `false` (dev) | MFA required for ADMIN/DOKTER; forced on in production.    |
+| `QUEUE_MODE`                 | `sync`        | `sync` or `redis`.                                         |
+| `REDIS_URL`                  | -             | Required for Redis queue mode.                             |
+| `TRUST_PROXY`                | empty         | Trusted proxy IPs for forwarded client IP.                 |
+| `SYNC_MODE`                  | `true` (dev)  | Must be `false` in production.                             |
+| `RATE_LIMIT_MODE`            | `auto`        | Must be `redis` in production.                             |
+| `APP_SIGNING_KEY`            | empty         | Required in production; independent HMAC signing key.      |
+| `METRICS_TOKEN`              | empty         | Bearer token for `/api/metrics`; empty disables endpoint.  |
+| `ALLOW_DESTRUCTIVE_SEED`     | `1` (dev)     | Required for seed deletes; never set in production.        |
+| `SEED_ADMIN_PASSWORD`        | dev default   | Password for seeded test users; random if omitted locally. |
 
 See `.env.example` for the full list. TypeScript tooling note: TS7 (`@typescript/native`) is used
 for `typecheck:7`; the TS6 alias remains only because `typescript-eslint` hard-rejects TS7.
@@ -231,6 +240,7 @@ production data. `QUEUE_MODE=redis` returns HTTP 202 + `jobId` for queued work.
 - [`docs/STAFF-GUIDE.md`](docs/STAFF-GUIDE.md) — non-technical daily guide for clinic staff.
 - [`docs/SOP-KLINIK.md`](docs/SOP-KLINIK.md) — signable clinic SOP draft (signature required).
 - [`docs/EXTERNAL-INFRA.md`](docs/EXTERNAL-INFRA.md) — KMS, HA, SIEM/WORM, secret manager references.
+- [`docs/EXTERNAL-ACCEPTANCE.md`](docs/EXTERNAL-ACCEPTANCE.md) — honest sign-off status and templates for items code cannot fabricate.
 - [`docs/PRODUCTION-CHECKLIST.md`](docs/PRODUCTION-CHECKLIST.md) — deployment hardening checklist.
 - [`TESTING.md`](TESTING.md) — testing protocol.
 - [`PLAN.md`](PLAN.md) — implementation plan and status.

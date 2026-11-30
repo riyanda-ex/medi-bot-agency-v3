@@ -9,7 +9,8 @@ jangan menunggu aplikasi.
 1. Buka alamat yang diberikan admin klinik (bukan tautan dari email/WA orang tak dikenal).
 2. Masukkan email dan kata sandi.
 3. Jika MFA aktif, buka aplikasi authenticator dan masukkan kode 6 digit. Kode pemulihan
-   hanya boleh dipakai sekali dan disimpan oleh pemilik akun.
+   hanya boleh dipakai sekali dan disimpan oleh pemilik akun. Akun **DOKTER/ADMIN wajib memasang
+   MFA** di produksi; sebelum itu aplikasi mengarahkan ke halaman **Keamanan**.
 4. Lupa kata sandi? Klik **Ajukan tautan reset** pada halaman login. Tautan berlaku 1 jam
    dan sekali pakai. Jika email tidak terdaftar, aplikasi tetap menjawab sama — ini normal.
 
@@ -41,8 +42,10 @@ Panel approval hanya muncul untuk DOKTER/ADMIN.
 
 ## 5. Hak pasien & privasi
 
-- Pencabutan consent saat ini melalui admin/API (`PUT /api/me/consent`); halaman consent untuk
-  pasien belum ada. Pengiriman baru ke pasien langsung berhenti.
+- Pasien dapat melihat, memberikan, dan mencabut consent sendiri di halaman `/consent` (tautan
+  "Consent" di dashboard). Staf juga membuka `/consent?patientId=<ID>`; API tetap memeriksa
+  wewenang per objek. Pengiriman baru ke pasien langsung berhenti setelah consent dicabut dan
+  tiket `CONSENT_WITHDRAWAL` dibuat otomatis.
 - Rekam medis **tidak boleh dihapus** sebelum 25 tahun sejak kunjungan terakhir. Yang bisa
   dilakukan sekarang adalah penghentian penggunaan data dan anonimisasi identitas setelah consent
   dicabut, masa retensi habis, tidak ada legal hold, dan ada tiket yang diverifikasi admin.

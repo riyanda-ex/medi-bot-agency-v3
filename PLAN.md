@@ -62,8 +62,8 @@
 ### Langkah 5 — Test end-to-end + README
 
 - [x] `npm install && npm run build` bersih di Windows PowerShell.
-- [x] `npm test` 148/148 (termasuk triage, hardening, privasi, MFA, approval, dan integritas audit).
-- [x] `npm run test:ci` coverage: 53,60% statements, 49,88% branches, 65,63% functions, 54,97% lines.
+- [x] `npm test` 156/156 (termasuk triage, hardening, privasi, MFA, approval, dan integritas audit).
+- [x] `npm run test:ci` coverage: 56,15% statements, 52,95% branches, 67,27% functions, 57,82% lines.
 - [x] `npm audit --audit-level=high` = 0 vulnerability.
 - [x] E2E HTTP dari kondisi bersih: generate laporan dulu, lalu download PDF/Excel.
 - [x] E2E memastikan semua 6 outcome Manual Run `SUCCESS`.
@@ -80,7 +80,7 @@
 | Input TD 190/120 langsung MERAH < 5 detik                    | ✅     | Diukur dalam E2E                                  |
 | Klik Simulasi Panggilan Urgent masuk ke log                  | ✅     | 4 baris `urgent_calls` per simulasi               |
 | Laporan download PDF & Excel                                 | ✅     | Laporan dibuat otomatis oleh E2E sebelum download |
-| `npm test` lolos 10/10 triage                                | ✅     | Total 148/148 dengan gap closure                  |
+| `npm test` lolos 10/10 triage                                | ✅     | Total 156/156 dengan gap closure                  |
 | Tidak ada API key asli di kode                               | ✅     | Hanya placeholder di `.env.example`               |
 
 **Catatan keputusan:** spesifikasi awal meminta Next.js 14, tetapi audit keamanan 2026
@@ -117,7 +117,7 @@ agar `npm audit` = 0 vulnerability.
 - [x] Bug Hunter: tidak memindai rule literal dirinya sendiri, artefak `/fixes` read-only.
 - [x] Fitur tambahan: `/api/me`, `/api/chatbot`, dispatcher notifikasi, dashboard RBAC + pasien unik.
 - [x] CI: `permissions: contents: read`, secrets throwaway yang kuat, job worker BullMQ dengan 202 + `jobId`, E2E dari seed bersih.
-- [x] Dokumen diselaraskan: 148 tes, 21 model, Next.js 16.4.6, cron env-driven, `DATABASE_PROVIDER` dihapus.
+- [x] Dokumen diselaraskan: 156 tes, 21 model, Next.js 16.4.6, cron env-driven, `DATABASE_PROVIDER` dihapus.
 
 ---
 
@@ -175,9 +175,26 @@ dan konsultan paten.
 - [x] Dokumentasi: `docs/STAFF-GUIDE.md`, `docs/SOP-KLINIK.md` (draf tanda tangan),
       `docs/API.md`, `openapi.yaml`, dan dokumen privasi diperbarui.
 
+### Penutupan celah putaran terakhir
+
+- [x] MFA wajib untuk `ADMIN`/`DOKTER` lewat `REQUIRE_MFA_FOR_PRIVILEGED` (produksi dipaksa,
+      pengembangan opt-in). Klaim MFA ikut JWT/sesi, proxy, dan guard API. Jalur enrolasi
+      `/security` sengaja tetap terbuka agar tidak mengunci akun.
+- [x] Halaman consent self-service `/consent` memakai `/api/me/consent`; pasien tidak mengirim
+      `patientId`, staf dapat membuka `?patientId=` dengan tetap melalui otorisasi objek API.
+- [x] Skrip E2E/queue/screenshot/load memuat `.env` tanpa menimpa environment asli.
+- [x] `npm run prisma:check` + hook npm menyelaraskan client Prisma dengan `DATABASE_URL`,
+      sehingga `prisma:generate:pg` tidak lagi merusak `dev`/`verify:agents` lokal. Image Docker
+      kini membangun client PostgreSQL di stage `deps`.
+- [x] `npm run preflight:production` memeriksa konfigurasi yang terbukti dari env/client dan
+      mencetak item manual; CI memiliki job self-test preflight dengan nilai throwaway.
+- [x] `npm run queue:replay -- --list` aman di mode sync dan mengembalikan DLQ kosong.
+
 ### Blocker eksternal yang tetap tidak bisa diselesaikan kode
 
 - Tanda tangan SOP klinik dan validasi klinis ambang triase (`docs/SOP-KLINIK.md`).
 - Penunjukan DPO/DPP, DPA vendor yang ditandatangani, dan verifikasi akses Kemenkes.
 - KMS/HSM, SIEM, dan penyimpanan WORM untuk audit oleh operator infrastruktur.
 - Pentest independen dan sign-off klinis sebelum skor 10/10 dapat diklaim.
+- Status dan templat buktinya ada di `docs/EXTERNAL-ACCEPTANCE.md`; seluruhnya masih
+  **belum ditandatangani/diprovision** dan tidak dicentang oleh preflight otomatis.

@@ -118,10 +118,19 @@ export function requireHumanApproval(): boolean {
   return isProductionRuntime() || process.env.REQUIRE_HUMAN_APPROVAL !== "false";
 }
 
+/**
+ * MFA wajib untuk peran privileged (ADMIN/DOKTER). Di produksi selalu aktif;
+ * pengembangan boleh menonaktifkannya untuk akun uji.
+ */
+export function isMfaRequiredForPrivileged(): boolean {
+  return isProductionRuntime() || process.env.REQUIRE_MFA_FOR_PRIVILEGED === "true";
+}
+
 export interface EnvironmentCheck {
   production: boolean;
   outboundAllowed: boolean;
   approvalRequired: boolean;
+  mfaRequiredForPrivileged: boolean;
   queueMode: "sync" | "redis";
   rateLimitMode: "redis" | "memory";
 }
@@ -168,6 +177,9 @@ export function assertSecureEnvironment(): EnvironmentCheck {
     if (process.env.REQUIRE_HUMAN_APPROVAL === "false") {
       errors.push("REQUIRE_HUMAN_APPROVAL tidak boleh false di produksi");
     }
+    if (process.env.REQUIRE_MFA_FOR_PRIVILEGED === "false") {
+      errors.push("REQUIRE_MFA_FOR_PRIVILEGED tidak boleh false di produksi");
+    }
     const nextAuthUrl = process.env.NEXTAUTH_URL ?? "";
     const isLocalhostHttp = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(nextAuthUrl);
     if (!nextAuthUrl.startsWith("https://") && !isLocalhostHttp) {
@@ -192,6 +204,7 @@ export function assertSecureEnvironment(): EnvironmentCheck {
     production,
     outboundAllowed: process.env.ALLOW_REAL_OUTBOUND === "true",
     approvalRequired: requireHumanApproval(),
+    mfaRequiredForPrivileged: isMfaRequiredForPrivileged(),
     queueMode: process.env.QUEUE_MODE === "redis" ? "redis" : "sync",
     rateLimitMode: process.env.RATE_LIMIT_MODE === "redis" ? "redis" : "memory"
   };

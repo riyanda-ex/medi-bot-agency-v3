@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import type { Session } from "next-auth";
 import { z } from "zod";
 import { auth } from "@/auth";
-import { hasPermission, type Role } from "@/lib/rbac";
-import { assertSecureEnvironment } from "@/lib/env";
+import { hasPermission, isPrivilegedRole, type Role } from "@/lib/rbac";
+import { assertSecureEnvironment, isMfaRequiredForPrivileged } from "@/lib/env";
 import { auditApiAccess } from "@/lib/audit";
 import {
   enforceBodySize,
@@ -45,6 +45,8 @@ export interface ApiContext {
   role: Role | "TIDAK_AKTIF";
   userId?: string;
   sessionInvalid?: boolean;
+  mfaRequired?: boolean;
+  mfaEnrolled?: boolean;
 }
 
 export async function createApiContext(request: Request, path: string): Promise<ApiContext> {
@@ -57,7 +59,22 @@ export async function createApiContext(request: Request, path: string): Promise<
   const role = (session?.user.role ?? "TIDAK_AKTIF") as Role | "TIDAK_AKTIF";
   const userId = session?.user?.id;
   const sessionInvalid = session?.user?.invalid === true;
-  return { request, requestId, startedAt, ip, path, session, role, userId, sessionInvalid };
+  const mfaRequired =
+    session?.user?.mfaRequired === true || (isMfaRequiredForPrivileged() && isPrivilegedRole(role));
+  const mfaEnrolled = session?.user?.mfaEnrolled === true;
+  return {
+    request,
+    requestId,
+    startedAt,
+    ip,
+    path,
+    session,
+    role,
+    userId,
+    sessionInvalid,
+    mfaRequired,
+    mfaEnrolled
+  };
 }
 
 export async function deny(
@@ -163,9 +180,18 @@ export async function guardRateLimit(
   return withRequestId(limited, ctx.requestId);
 }
 
+/** Benar bila peran privileged belum menyelesaikan MFA wajib. */
+export function isMfaEnforcementPending(ctx: ApiContext): boolean {
+  return ctx.mfaRequired === true && ctx.mfaEnrolled !== true;
+}
+
 export function requirePermission(
   ctx: ApiContext,
   permission: Parameters<typeof hasPermission>[1]
 ): boolean {
-  return hasPermission(ctx.role as Role, permission) && !ctx.sessionInvalid;
+  return (
+    hasPermission(ctx.role as Role, permission) &&
+    !ctx.sessionInvalid &&
+    !isMfaEnforcementPending(ctx)
+  );
 }

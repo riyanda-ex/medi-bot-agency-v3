@@ -12,7 +12,9 @@ MediBot processes Indonesian patient data. Treat every patient record as
 ## UU PDP No. 27/2022 (Personal Data Protection)
 
 - **Legal basis & purpose**: consent (`consentStatus`) for treatment/reminders/outbound contact;
-  record the time of grant/revocation. Do not broaden purpose without a new notice.
+  record the time of grant/revocation. Patients can exercise this themselves at `/consent`
+  (`GET`/`PUT /api/me/consent`); staff with object-level access may use `/consent?patientId=<ID>`.
+  Do not broaden purpose without a new notice.
 - **Data minimization**: collect only fields required for triage/reporting; mask NIK/phone for
   low-privilege roles; never place diagnosis or vital numbers in outbound messages.
 - **Data subject rights**: `POST /api/me/privacy-requests` opens a ticket with a **3×24 h (72 h)** SLA,
@@ -25,6 +27,8 @@ MediBot processes Indonesian patient data. Treat every patient record as
   the revocation date; a patient with no visit uses a 30-day administrative window. `npm run retention:sweep`
   realigns this weekly and reports overdue tickets; it never destroys clinical facts.
 - **DPA**: written agreements with WhatsApp/phone/email/cloud providers before real outbound use.
+  **Status: not signed yet** — template and sign-off tracking live in
+  [`EXTERNAL-ACCEPTANCE.md`](EXTERNAL-ACCEPTANCE.md).
 - **Breach response**: follow `docs/INCIDENT-RESPONSE.md`; notify the controller/authority per
   the applicable PDP timeline.
 

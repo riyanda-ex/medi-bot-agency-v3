@@ -17,6 +17,7 @@ import { buildJobOptions, isQueueEnabled, signJobPayload, verifyJobPayload } fro
 import {
   assertSecureEnvironment,
   isKnownCiSecret,
+  isMfaRequiredForPrivileged,
   isPlaceholderSecret,
   isProductionSecret,
   isStrongSecret
@@ -45,7 +46,8 @@ const watchedEnv = [
   "AUTH_SECRET",
   "FIELD_ENCRYPTION_KEY",
   "NEXTAUTH_URL",
-  "REQUIRE_HUMAN_APPROVAL"
+  "REQUIRE_HUMAN_APPROVAL",
+  "REQUIRE_MFA_FOR_PRIVILEGED"
 ] as const;
 
 const originalEnv = new Map<string, string | undefined>(
@@ -238,6 +240,37 @@ describe("Hardening produksi - enkripsi, audit, dan antrean", () => {
     expect(() => assertSecureEnvironment()).toThrow(/REDIS_URL/);
     process.env.REDIS_URL = "redis://localhost:6379";
     expect(() => assertSecureEnvironment()).not.toThrow();
+  });
+
+  it("produksi tidak boleh menonaktifkan MFA privileged", () => {
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+    delete process.env.NEXT_PHASE;
+    process.env.NEXTAUTH_SECRET = "a".repeat(48);
+    process.env.FIELD_ENCRYPTION_KEY = "b".repeat(48);
+    process.env.APP_SIGNING_KEY = "c".repeat(48);
+    delete process.env.AUTH_SECRET;
+    process.env.NEXTAUTH_URL = "https://klinik.example";
+    process.env.SYNC_MODE = "false";
+    process.env.REQUIRE_HUMAN_APPROVAL = "true";
+    process.env.REQUIRE_MFA_FOR_PRIVILEGED = "false";
+    process.env.RATE_LIMIT_MODE = "redis";
+    process.env.REDIS_URL = "redis://localhost:6379";
+    delete process.env.CI;
+    delete process.env.GITHUB_ACTIONS;
+
+    expect(isMfaRequiredForPrivileged()).toBe(true);
+    expect(() => assertSecureEnvironment()).toThrow(/REQUIRE_MFA_FOR_PRIVILEGED/);
+    process.env.REQUIRE_MFA_FOR_PRIVILEGED = "true";
+    expect(() => assertSecureEnvironment()).not.toThrow();
+  });
+
+  it("mode non-produksi mengikuti flag opt-in MFA", () => {
+    (process.env as Record<string, string | undefined>).NODE_ENV = "test";
+    delete process.env.NEXT_PHASE;
+    process.env.REQUIRE_MFA_FOR_PRIVILEGED = "true";
+    expect(isMfaRequiredForPrivileged()).toBe(true);
+    process.env.REQUIRE_MFA_FOR_PRIVILEGED = "false";
+    expect(isMfaRequiredForPrivileged()).toBe(false);
   });
 
   it("produksi menolak APP_SIGNING_KEY yang tidak ada", () => {

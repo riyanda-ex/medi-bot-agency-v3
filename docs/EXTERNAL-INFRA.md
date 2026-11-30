@@ -23,7 +23,10 @@ created by this project. The owner must provision and approve each item below.
   `docker compose --profile app up -d` also starts a one-shot `migrate` service and a `worker`.
 - Deploy migrations with:
   `npx prisma migrate deploy --config prisma/postgres.config.ts`.
-  SQLite and PostgreSQL migration directories are intentionally separate.
+  SQLite and PostgreSQL migration directories are intentionally separate. Generate the client with
+  `npm run prisma:generate:pg` before building/starting the app; `npm run prisma:check` reconciles
+  a mismatched generated client with `DATABASE_URL`. The Docker image generates the PostgreSQL
+  client in its `deps` stage.
 - `--profile ha` adds a **template** standby service. It fails closed unless `standby.signal`
   exists (bootstrap with `pg_basebackup` or use a managed replica). This is not automated failover.
 - Point-in-time recovery and encrypted backups are operator responsibilities. Test with
@@ -63,4 +66,9 @@ created by this project. The owner must provision and approve each item below.
 - Real WhatsApp/phone/email delivery; providers remain mocked unless explicitly enabled with
   approval and signed DPAs.
 
-See [`PRODUCTION-CHECKLIST.md`](PRODUCTION-CHECKLIST.md) before exposing the service to real data.
+Run `npm run preflight:production` before ticking the checklist. It validates env/client state and
+explicitly prints the manual evidence that still belongs to the operator; it never claims that
+unsigned SOP/DPA, KMS/SIEM, pentest, or clinical validation are complete.
+
+See [`PRODUCTION-CHECKLIST.md`](PRODUCTION-CHECKLIST.md) and
+[`EXTERNAL-ACCEPTANCE.md`](EXTERNAL-ACCEPTANCE.md) before exposing the service to real data.

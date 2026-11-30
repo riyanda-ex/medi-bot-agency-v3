@@ -23,6 +23,14 @@ export default function SecurityPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    queueMicrotask(() => {
+      if (new URLSearchParams(window.location.search).get("error") === "mfa") {
+        setMessage("MFA wajib untuk peran Anda. Pasang MFA di halaman ini sebelum melanjutkan.");
+      }
+    });
+  }, []);
+
+  useEffect(() => {
     let active = true;
     fetch("/api/me/mfa")
       .then(async (response) => {

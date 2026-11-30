@@ -2,6 +2,9 @@
  * Smoke load test tanpa dependency: target URL, concurrency tertentu, latensi p95/p99.
  * Contoh: TARGET_URL=http://localhost:3000 npm run perf:check
  */
+import "dotenv/config";
+
+// Environment asli menang; .env hanya mengisi variabel yang belum ada.
 const target = (process.env.TARGET_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const durationMs = Number(process.env.DURATION_SECONDS ?? 15) * 1000;
 const concurrency = Number(process.env.CONCURRENCY ?? 5);

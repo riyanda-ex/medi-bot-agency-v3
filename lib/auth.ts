@@ -3,8 +3,8 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { normalizeRole, TIDAK_AKTIF } from "@/lib/rbac";
-import { assertSecureEnvironment } from "@/lib/env";
+import { isPrivilegedRole, normalizeRole, TIDAK_AKTIF } from "@/lib/rbac";
+import { assertSecureEnvironment, isMfaRequiredForPrivileged } from "@/lib/env";
 import { checkRateLimit, pruneRateLimits } from "@/lib/rateLimit";
 import { getRequestIp, recordAuthFailure } from "@/lib/audit";
 import { decryptField } from "@/lib/crypto";
@@ -95,14 +95,17 @@ export const authConfig: NextAuthConfig = {
           data: { lastLoginAt: new Date() }
         });
 
+        const role = normalizeRole(user.role);
         return {
           id: user.id,
           email: user.email,
           name: user.name,
-          role: normalizeRole(user.role),
+          role,
           patientId: user.patientId,
           doctorId: user.doctorId,
-          tokenVersion: user.tokenVersion
+          tokenVersion: user.tokenVersion,
+          mfaRequired: isMfaRequiredForPrivileged() && isPrivilegedRole(role),
+          mfaEnrolled: user.mfaEnabled
         };
       }
     })
@@ -129,6 +132,8 @@ export const authConfig: NextAuthConfig = {
         token.patientId = user.patientId ?? undefined;
         token.doctorId = user.doctorId ?? undefined;
         token.tokenVersion = user.tokenVersion ?? 0;
+        token.mfaRequired = user.mfaRequired ?? false;
+        token.mfaEnrolled = user.mfaEnrolled ?? false;
       }
 
       // Revalidasi setiap permintaan: peran berubah atau tokenVersion naik
@@ -136,7 +141,14 @@ export const authConfig: NextAuthConfig = {
       if (token.sub) {
         const dbUser = await prisma.user.findUnique({
           where: { id: token.sub },
-          select: { role: true, status: true, tokenVersion: true, patientId: true, doctorId: true }
+          select: {
+            role: true,
+            status: true,
+            tokenVersion: true,
+            patientId: true,
+            doctorId: true,
+            mfaEnabled: true
+          }
         });
         const stale =
           !dbUser || dbUser.status !== "AKTIF" || dbUser.tokenVersion !== (token.tokenVersion ?? 0);
@@ -146,15 +158,22 @@ export const authConfig: NextAuthConfig = {
           token.role = TIDAK_AKTIF;
           token.patientId = undefined;
           token.doctorId = undefined;
+          token.mfaRequired = false;
+          token.mfaEnrolled = false;
         } else {
+          const role = normalizeRole(dbUser.role);
           token.invalid = false;
-          token.role = normalizeRole(dbUser.role);
+          token.role = role;
           token.patientId = dbUser.patientId ?? undefined;
           token.doctorId = dbUser.doctorId ?? undefined;
+          token.mfaRequired = isMfaRequiredForPrivileged() && isPrivilegedRole(role);
+          token.mfaEnrolled = dbUser.mfaEnabled;
         }
       } else {
         token.invalid = true;
         token.role = TIDAK_AKTIF;
+        token.mfaRequired = false;
+        token.mfaEnrolled = false;
       }
 
       return token;
@@ -166,6 +185,8 @@ export const authConfig: NextAuthConfig = {
         session.user.patientId = token.patientId;
         session.user.doctorId = token.doctorId;
         session.user.invalid = token.invalid === true;
+        session.user.mfaRequired = token.mfaRequired === true;
+        session.user.mfaEnrolled = token.mfaEnrolled === true;
       }
       return session;
     }
