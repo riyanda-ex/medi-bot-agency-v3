@@ -1,50 +1,9 @@
 import "dotenv/config";
+import { BASE, authHeaders, ensurePrivilegedSession } from "./lib/e2e-auth.mjs";
 
-// Environment asli (CI/operator) menang; .env hanya mengisi yang belum ada.
-const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const EMAIL = process.env.E2E_ADMIN_EMAIL ?? "admin@klinik.example";
-const PASSWORD = process.env.E2E_PASSWORD;
-if (!PASSWORD) {
+if (!process.env.E2E_PASSWORD) {
   throw new Error("E2E_PASSWORD wajib diisi (tidak ada kata sandi uji bawaan).");
-}
-
-function storeCookies(response, jar) {
-  for (const raw of response.headers.getSetCookie()) {
-    const pair = raw.split(";")[0];
-    const separator = pair.indexOf("=");
-    if (separator > 0) jar.set(pair.slice(0, separator), pair.slice(separator + 1));
-  }
-}
-
-function cookieHeader(jar) {
-  return [...jar.entries()].map(([key, value]) => `${key}=${value}`).join("; ");
-}
-
-async function login() {
-  const jar = new Map();
-  const csrf = await fetch(`${BASE}/api/auth/csrf`, { headers: { cookie: cookieHeader(jar) } });
-  storeCookies(csrf, jar);
-  const { csrfToken } = await csrf.json();
-  const response = await fetch(`${BASE}/api/auth/callback/credentials`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      cookie: cookieHeader(jar)
-    },
-    body: new URLSearchParams({
-      csrfToken,
-      email: EMAIL,
-      password: PASSWORD,
-      callbackUrl: BASE,
-      json: "true"
-    }),
-    redirect: "manual"
-  });
-  storeCookies(response, jar);
-  if (!jar.has("authjs.session-token"))
-    throw new Error(`Login admin gagal: ${await response.text()}`);
-  // Browser mengirim Origin otomatis pada request mutasi; script harus menirunya.
-  return { cookie: cookieHeader(jar), origin: BASE };
 }
 
 async function check(name, condition, detail = "") {
@@ -64,7 +23,8 @@ async function readJson(response, label) {
 }
 
 async function main() {
-  const auth = await login();
+  // Build produksi di CI memaksa MFA untuk ADMIN; helper menyiapkan sesi yang sah.
+  const auth = authHeaders(await ensurePrivilegedSession(EMAIL));
   // CI job verify-redis-queue menyetel QUEUE_MODE=redis + REDIS_URL dan menjalankan
   // worker terpisah. Mode sync (default lokal) tetap diverifikasi di sini agar
   // script bisa dipakai tanpa Redis, tetapi tidak boleh mengklaim queue terpisah.

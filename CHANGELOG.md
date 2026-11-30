@@ -34,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `npm run prisma:check` plus npm lifecycle hooks that reconcile the generated Prisma client with
   `DATABASE_URL`; the Docker image now builds the PostgreSQL client explicitly.
 - `.env` loading for E2E/queue/screenshot/load scripts without overriding real environment values.
+- Shared E2E auth helper that auto-enrolls TOTP for privileged test accounts when CI runs a
+  production build with mandatory MFA, plus a parity test against the server TOTP generator.
 
 ### Changed — Operations
 
@@ -41,7 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Compose now checks `/api/ready`, gates app/worker on migrations and readiness, adds volumes and opt-in `ha` profile.
 - CI pins actions to commit SHAs and uses Node 24 + npm 11.20.0 with CI-only throwaway values.
 - Seed requires `ALLOW_DESTRUCTIVE_SEED=1` in dev/test and never runs in production; passwords come from `SEED_ADMIN_PASSWORD`.
-- Node baseline raised to 24 (`package.json`, `.nvmrc`, badges); 21 Prisma models and 156 tests.
+- Node baseline raised to 24 (`package.json`, `.nvmrc`, badges); 21 Prisma models and 157 tests.
 - CI coverage baseline: 56.15% statements, 52.95% branches, 67.27% functions, 57.82% lines.
 
 ### Security

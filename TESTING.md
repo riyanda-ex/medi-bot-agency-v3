@@ -93,6 +93,11 @@ RESEPSIONIS, endpoint rekam medis berbasis peran, `/api/me`, chatbot, 190/120 â†
 simulasi 4 log urgent, **generate laporan sebelum download**, PDF/Excel valid, blokir laporan
 untuk RESEPSIONIS, dan Manual Run 6/6 agent `SUCCESS`.
 
+Pada build produksi/CI yang memaksa MFA, `scripts/lib/e2e-auth.mjs` mendaftarkan TOTP sekali untuk
+akun uji ADMIN/DOKTER pada database yang baru di-seed, lalu login ulang memakai kode tersebut.
+Jalankan `npm run e2e` dan `npm run queue:check` terhadap database uji yang freshly seeded. Bila
+akun sudah ter-enrol, seed ulang atau berikan kode TOTP aktif lewat `E2E_MFA_CODE`.
+
 Pemeriksaan manual tambahan (belum termasuk skrip E2E):
 
 - Login PASIEN, buka `/consent`, berikan lalu cabut consent. Status berubah menjadi `GRANTED`

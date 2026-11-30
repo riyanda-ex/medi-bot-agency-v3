@@ -62,7 +62,7 @@
 ### Langkah 5 — Test end-to-end + README
 
 - [x] `npm install && npm run build` bersih di Windows PowerShell.
-- [x] `npm test` 156/156 (termasuk triage, hardening, privasi, MFA, approval, dan integritas audit).
+- [x] `npm test` 157/157 (termasuk triage, hardening, privasi, MFA, approval, dan integritas audit).
 - [x] `npm run test:ci` coverage: 56,15% statements, 52,95% branches, 67,27% functions, 57,82% lines.
 - [x] `npm audit --audit-level=high` = 0 vulnerability.
 - [x] E2E HTTP dari kondisi bersih: generate laporan dulu, lalu download PDF/Excel.
@@ -80,7 +80,7 @@
 | Input TD 190/120 langsung MERAH < 5 detik                    | ✅     | Diukur dalam E2E                                  |
 | Klik Simulasi Panggilan Urgent masuk ke log                  | ✅     | 4 baris `urgent_calls` per simulasi               |
 | Laporan download PDF & Excel                                 | ✅     | Laporan dibuat otomatis oleh E2E sebelum download |
-| `npm test` lolos 10/10 triage                                | ✅     | Total 156/156 dengan gap closure                  |
+| `npm test` lolos 10/10 triage                                | ✅     | Total 157/157 dengan gap closure                  |
 | Tidak ada API key asli di kode                               | ✅     | Hanya placeholder di `.env.example`               |
 
 **Catatan keputusan:** spesifikasi awal meminta Next.js 14, tetapi audit keamanan 2026
@@ -117,7 +117,7 @@ agar `npm audit` = 0 vulnerability.
 - [x] Bug Hunter: tidak memindai rule literal dirinya sendiri, artefak `/fixes` read-only.
 - [x] Fitur tambahan: `/api/me`, `/api/chatbot`, dispatcher notifikasi, dashboard RBAC + pasien unik.
 - [x] CI: `permissions: contents: read`, secrets throwaway yang kuat, job worker BullMQ dengan 202 + `jobId`, E2E dari seed bersih.
-- [x] Dokumen diselaraskan: 156 tes, 21 model, Next.js 16.4.6, cron env-driven, `DATABASE_PROVIDER` dihapus.
+- [x] Dokumen diselaraskan: 157 tes, 21 model, Next.js 16.4.6, cron env-driven, `DATABASE_PROVIDER` dihapus.
 
 ---
 
