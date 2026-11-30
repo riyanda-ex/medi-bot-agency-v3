@@ -1,8 +1,9 @@
-# MediBot Clinical Operations Platform
-
-**English** | [Bahasa Indonesia](README.id.md)
-
-> Multi-agent clinical operations foundation for Indonesian clinics — secure by default, mock by default, auditable by design.
+<div align="center">
+  <img src="./app/icon.svg" alt="MediBot" width="72" height="72" />
+  <h1>MediBot Clinical Operations Platform</h1>
+  <p><strong>Secure-by-default, multi-agent operations foundation for Indonesian clinics.</strong></p>
+  <p><a href="README.id.md">Bahasa Indonesia</a></p>
+</div>
 
 [![CI](https://github.com/riyanda-ex/medi-bot-agency-v3/actions/workflows/ci.yml/badge.svg)](https://github.com/riyanda-ex/medi-bot-agency-v3/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-22%2B-339933?logo=node.js&logoColor=white)
@@ -10,78 +11,33 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![License](https://img.shields.io/badge/license-Proprietary-red)
 
-MediBot Clinical Operations Platform is a Next.js App Router system that orchestrates seven specialized agents for clinical triage, medical record analysis, reporting, security auditing, and patient engagement. It is built for **safe local development first** and includes production hardening controls.
+> **Prototype boundary.** MediBot is a decision-support prototype, **not a certified medical device**. Internal triage thresholds are not a clinically validated guideline and must not be used on real patients without clinical, legal, and privacy sign-off.
 
-> **Important medical disclaimer:** This software is a decision-support prototype, **not a certified medical device**. Triage thresholds are internal rules and must be clinically validated before any real-patient use.
+> **Proprietary demo.** This repository is publicly visible for demonstration only. Public visibility does **not** grant a license to use, copy, modify, distribute, or commercialize the code. Written permission is required. See [LICENSE](LICENSE).
 
-![MediBot Clinical Operations Platform social preview](docs/assets/social-preview.png)
+MediBot brings triage, patient records, daily reporting, audit trails, and urgent follow-up into one Next.js workspace. It runs safely with mock providers by default; real outbound actions require explicit human approval.
 
-## Screenshots
+## What it does
 
-| Dashboard (Live)                                    | Triage (Live)                                 | Reports (Live)                                  | Audit (Live)                                |
+| Area          | Capability                                                                                            |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| Triage        | Rule-based MERAH/KUNING/HIJAU assessment with reasons, audit records, and simulated urgent follow-up. |
+| Records       | Role-aware patient data with diagnosis redaction, NIK masking, and AES-256-GCM field encryption.      |
+| Reporting     | Daily PDF/Excel generation with download containment under `reports/`.                                |
+| Orchestration | Seven domain agents coordinated through a manual run endpoint or BullMQ queue.                        |
+| Governance    | Signed audit logs, fail-closed RBAC, one-time approval tokens, and production env guards.             |
+
+## Interface
+
+| Dashboard                                           | Triage                                        | Reports                                         | Audit                                       |
 | --------------------------------------------------- | --------------------------------------------- | ----------------------------------------------- | ------------------------------------------- |
 | ![Dashboard](docs/assets/screenshots/dashboard.png) | ![Triage](docs/assets/screenshots/triage.png) | ![Reports](docs/assets/screenshots/reports.png) | ![Audit](docs/assets/screenshots/audit.png) |
 
-## Table of Contents
+Screenshots are captured from the local demo environment. See [`scripts/capture-screenshots.mjs`](scripts/capture-screenshots.mjs).
 
-- [Key Features](#key-features)
-- [Security Posture](#security-posture)
-- [Tech Stack](#tech-stack)
-- [Quick Start](#quick-start)
-- [Available Scripts](#available-scripts)
-- [Project Structure](#project-structure)
-- [Configuration](#configuration)
-- [Production Deployment](#production-deployment)
-- [Documentation](#documentation)
-- [Contributing & Security](#contributing--security)
-- [License & IP](#license--ip)
+## Quick start
 
-## Key Features
-
-- **7 agents**: RME Analyzer, Orchestrator, Bug Hunter, Auto Reporter, Urgent Triage + Auto Caller, Security Guard, Patient Engagement.
-- **Role-based access**: DOKTER, PERAWAT, RESEPSIONIS, ADMIN, PASIEN with fail-closed RBAC.
-- **Urgent triage workflow**: rule-based RED/YELLOW/GREEN evaluation with audit logging and simulated outbound follow-up.
-- **Human approval gate**: real outbound actions require explicit DOKTER/ADMIN approval (HMAC-signed, 30-minute TTL).
-- **Auditability**: signed audit records for API access, denials, approvals, and critical actions.
-- **Reporting**: PDF/Excel daily reports with download containment under `reports/`.
-- **Safe defaults**: mock WhatsApp/phone/email providers, no real keys in repo, outbound disabled by default.
-
-## Security Posture
-
-Implemented controls:
-
-- NextAuth credentials + JWT, DB session revalidation, invalid-session blocking.
-- Fail-closed RBAC and role-aware data redaction (diagnosis hidden from unauthorized roles).
-- AES-256-GCM field encryption for sensitive patient fields; NIK hashing/masking.
-- Signed audit logs with actor/role/method/path/IP/user-agent context.
-- Rate limiting, same-origin checks for mutating APIs, `Cache-Control: no-store` on API responses.
-- Security headers/CSP via `next.config.mjs` and protected-route proxy headers.
-- Signed/Zod-validated queue jobs; Redis production checks for password/TLS on public hosts.
-- Production env guards reject placeholder/DEV/CI secrets, `SYNC_MODE=true`, and disabled human approval.
-
-> No system can be guaranteed “unhackable”. Before real clinical deployment, complete the [Production Checklist](docs/PRODUCTION-CHECKLIST.md), external penetration testing, and legal/compliance review.
-
-## Tech Stack
-
-| Area       | Technology                                                           |
-| ---------- | -------------------------------------------------------------------- |
-| Framework  | Next.js 16.4.6 (App Router), React 19                                |
-| Language   | TypeScript (strict)                                                  |
-| Styling/UI | Tailwind CSS, shadcn/ui pattern, Radix primitives                    |
-| Data       | Prisma, SQLite (dev default), PostgreSQL (production)                |
-| Auth       | NextAuth Credentials/JWT                                             |
-| Queue      | Sync mode default; BullMQ + Redis optional                           |
-| Testing    | Vitest, E2E script, queue check script                               |
-| CI         | GitHub Actions (Windows verify, PostgreSQL/Redis E2E, BullMQ worker) |
-
-## Quick Start
-
-### Prerequisites
-
-- Windows PowerShell (tested), Node.js 22+, npm 11+
-- Docker **not required** for local dev (SQLite + `SYNC_MODE=true`)
-
-### Install & Run
+Requires Windows PowerShell, Node.js 22+, and npm 11+. Docker is not required for local development.
 
 ```powershell
 Copy-Item .env.example .env
@@ -93,107 +49,62 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-### Local Development Accounts
+### Local demo accounts
 
-> For local development only. Login form does not auto-fill credentials. Production seeding is blocked unless `ALLOW_SEED=true` with a strong `SEED_PASSWORD`.
-
-| Role        | Email                        | Password      | Diagnosis Access |
+| Role        | Email                        | Password      | Diagnosis access |
 | ----------- | ---------------------------- | ------------- | ---------------- |
 | DOKTER      | `dokter@klinik.example`      | `password123` | Yes              |
 | PERAWAT     | `perawat@klinik.example`     | `password123` | Triage only      |
 | RESEPSIONIS | `resepsionis@klinik.example` | `password123` | No               |
 | ADMIN       | `admin@klinik.example`       | `password123` | Yes              |
-| PASIEN      | `pasien@klinik.example`      | `password123` | Own data         |
+| PASIEN      | `pasien@klinik.example`      | `password123` | Own data only    |
 
-## Available Scripts
+These accounts are development-only. Production seeding is blocked unless `ALLOW_SEED=true` with a strong `SEED_PASSWORD`.
 
-| Command                      | Description                                                |
-| ---------------------------- | ---------------------------------------------------------- |
-| `npm run dev`                | Start Next.js development server.                          |
-| `npm run build`              | Create production build.                                   |
-| `npm run start`              | Start production server.                                   |
-| `npm run typecheck`          | Run TypeScript checks.                                     |
-| `npm test`                   | Run Vitest suite.                                          |
-| `npm run db:setup`           | Generate Prisma client, push SQLite schema, seed dev data. |
-| `npm run db:studio`          | Open Prisma Studio.                                        |
-| `npm run prisma:generate:pg` | Generate PostgreSQL Prisma schema/client.                  |
-| `npm run db:setup:pg`        | Push + seed PostgreSQL (requires `DATABASE_URL`).          |
-| `npm run queue:worker`       | Run BullMQ worker (requires `QUEUE_MODE=redis`).           |
-| `npm run verify:agents`      | Smoke-test agents and DB.                                  |
-| `npm run e2e`                | Run HTTP E2E checks against running server.                |
-| `npm run queue:check`        | Verify Redis queue returns 202 + `jobId`.                  |
+## Core commands
 
-## Project Structure
+| Command                 | Purpose                                                              |
+| ----------------------- | -------------------------------------------------------------------- |
+| `npm run dev`           | Start the development server.                                        |
+| `npm run verify:all`    | Lint, format check, typecheck, unit tests, build, and OpenAPI check. |
+| `npm run test:coverage` | Run tests with coverage thresholds.                                  |
+| `npm run db:setup`      | Generate Prisma client, apply migrations, and seed local data.       |
+| `npm run e2e`           | Run HTTP end-to-end checks against a running server.                 |
+| `npm run queue:worker`  | Run the BullMQ worker when `QUEUE_MODE=redis`.                       |
 
-See [`docs/STRUCTURE.md`](docs/STRUCTURE.md) for placement rules and security-sensitive areas.
+Full protocol: [`TESTING.md`](TESTING.md).
+
+## Security posture
+
+- NextAuth credentials + JWT, DB session revalidation, and invalid-session blocking.
+- Fail-closed RBAC with role-aware redaction; RESEPSIONIS cannot read the patient API.
+- Signed audit records with actor, role, method, path, IP, and user-agent context.
+- Rate limiting, same-origin mutation checks, and `Cache-Control: no-store` on API responses.
+- HMAC-signed queue jobs and Redis production checks for password/TLS on public hosts.
+- Human approval gate (HMAC-signed, 30-minute TTL) for real outbound actions.
+- Production guards reject placeholder secrets, `SYNC_MODE=true`, and disabled approval.
+
+No system can be guaranteed unhackable. Before any real deployment, complete the [production checklist](docs/PRODUCTION-CHECKLIST.md), external penetration testing, and legal/privacy review. Report vulnerabilities privately via [SECURITY.md](SECURITY.md).
+
+## Repository map
 
 ```text
 app/         Next.js App Router UI + API routes
-agents/      7 domain agents
-lib/         Shared auth/rbac/env/crypto/audit/queue/guards
-components/  UI components
-prisma/      Schema + seed
-scripts/     Worker, E2E, queue checks, schema sync
-tests/       Vitest tests
-fixes/       Bug-hunter artifacts/helpers
-docs/        Architecture, API, structure, production checklist
-.github/     CI, Dependabot, templates, CODEOWNERS
+agents/      Seven domain agents
+components/  Shared UI primitives and feature panels
+lib/         Auth, RBAC, crypto, audit, queue, and guards
+prisma/      Schema, migrations, and local seed
+scripts/     Worker, E2E, queue checks, screenshot capture
+tests/       Vitest suites
+docs/        Architecture, API, security, and operations docs
+.github/     CI, CodeQL, Dependabot, templates, CODEOWNERS
 ```
-
-## Configuration
-
-Copy `.env.example` to `.env`. Key variables:
-
-| Variable                 | Default      | Purpose                                                   |
-| ------------------------ | ------------ | --------------------------------------------------------- |
-| `WHATSAPP_PROVIDER`      | `mock`       | `mock`, `fonnte`, `wablas`                                |
-| `PHONE_PROVIDER`         | `mock`       | `mock`, `twilio`                                          |
-| `ALLOW_REAL_OUTBOUND`    | `false`      | Enables real outbound providers only with approval gates. |
-| `REQUIRE_HUMAN_APPROVAL` | `true`       | Required for real outbound; forced in production.         |
-| `QUEUE_MODE`             | `sync`       | `sync` or `redis`.                                        |
-| `REDIS_URL`              | -            | Required for Redis queue mode.                            |
-| `TRUST_PROXY`            | empty        | Trusted proxy IPs for forwarded client IP.                |
-| `SYNC_MODE`              | `true` (dev) | Must be `false` in production.                            |
-
-See `.env.example` for the full list.
-
-## Production Deployment
-
-1. Follow [`docs/PRODUCTION-CHECKLIST.md`](docs/PRODUCTION-CHECKLIST.md).
-2. Provision PostgreSQL + Redis (private network, auth/TLS as needed).
-3. Set strong secrets and production env guards.
-4. Run:
-
-```powershell
-docker compose up -d
-npm run db:setup:pg
-npm run build
-npm run queue:worker
-npm run start
-```
-
-`QUEUE_MODE=redis` returns HTTP 202 + `jobId` for queued work; run the worker as a separate process.
 
 ## Documentation
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system design and data flow.
-- [`docs/API.md`](docs/API.md) — API endpoint summary.
-- [`docs/STRUCTURE.md`](docs/STRUCTURE.md) — repository layout and placement rules.
-- [`docs/PRODUCTION-CHECKLIST.md`](docs/PRODUCTION-CHECKLIST.md) — deployment hardening checklist.
-- [`TESTING.md`](TESTING.md) — testing protocol.
-- [`PLAN.md`](PLAN.md) — implementation plan and status.
-- [`SECURITY.md`](SECURITY.md) — vulnerability reporting.
-- [`CHANGELOG.md`](CHANGELOG.md) — notable changes.
+- [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Structure](docs/STRUCTURE.md)
+- [Production checklist](docs/PRODUCTION-CHECKLIST.md) · [Threat model](docs/THREAT-MODEL.md)
+- [Privacy & data handling](docs/PRIVACY-DATA-HANDLING.md) · [Incident response](docs/INCIDENT-RESPONSE.md)
+- [Testing](TESTING.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
 
-## Contributing & Security
-
-- Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
-- **Do not report security vulnerabilities in public issues.** Follow [`SECURITY.md`](SECURITY.md).
-- This repository is proprietary; external contributions require written owner authorization.
-
-## License & IP
-
-- [`LICENSE`](LICENSE) — Proprietary commercial license v3.1 (All Rights Reserved). Owner: `riyanda-ex`.
-- [`PATENT.md`](PATENT.md) — Patent status and draft materials. **No patent has been filed or granted.** Do not label as “Patent Pending” without official evidence.
-
-This README is informational and not legal or medical advice.
+This README is informational and is not legal or medical advice.

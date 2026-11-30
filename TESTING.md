@@ -6,8 +6,15 @@
 npm test
 ```
 
-Harapan: **28/28 tes lulus** — 10 tes triage (`tests/triage.test.ts`), 3 tes helper Bug Hunter
-(`fixes/fixes.test.ts`), dan 15 tes hardening (`tests/hardening.test.ts`).
+Harapan: **49/49 tes lulus** — 10 tes triage (`tests/triage.test.ts`), 3 tes helper Bug Hunter
+(`fixes/fixes.test.ts`), 19 tes hardening (`tests/hardening.test.ts`), 3 tes approval/notifikasi
+(`tests/approval-flow.test.ts`), 2 tes retensi log API (`tests/api-log.test.ts`), 2 tes orkestrator
+tanpa duplikasi triase (`tests/orchestrator.test.ts`), serta tes guard API, request, dan report file.
+
+Cakupan aktual (`npm run test:coverage`): **39,05% statements / 38,85% branches /
+45,17% functions / 40,60% lines**. Threshold dinaikkan bertahap dari 22/29/22/23 (lines/
+functions/statements/branches) ke 35/42/35/32 lalu ke 39/44/38/37 agar regresi tidak lolos
+diam-diam.
 
 Cakupan triage:
 
@@ -81,10 +88,10 @@ nilai throwaway khusus CI.
 Kredensial dapat dioverride lewat `E2E_DOCTOR_EMAIL`, `E2E_RECEPTIONIST_EMAIL`,
 `E2E_ADMIN_EMAIL`, `E2E_PATIENT_EMAIL`, dan `E2E_PASSWORD`.
 
-E2E memverifikasi: login empat peran, 20 pasien, teks diagnosis DOKTER dan ketiadaannya untuk
-RESEPSIONIS, endpoint rekam medis berbasis peran, `/api/me`, chatbot, 190/120 → MERAH < 5 detik,
-simulasi 4 log urgent, **generate laporan sebelum download**, PDF/Excel valid, blokir laporan
-untuk RESEPSIONIS, dan Manual Run 6/6 agent `SUCCESS`.
+E2E (17 check) memverifikasi: login empat peran, 20 pasien, NIK/alamat/diagnosis nyata untuk DOKTER
+dan ketiadaannya untuk RESEPSIONIS (dashboard, `/api/patients`, rekam medis), `/api/me`, chatbot,
+190/120 → MERAH < 5 detik, simulasi 4 log urgent, **generate laporan sebelum download**, PDF/Excel
+valid, blokir laporan untuk RESEPSIONIS, dan Manual Run 6/6 agent `SUCCESS`.
 
 Smoke test agent tanpa HTTP:
 
@@ -99,6 +106,9 @@ Bug Hunter) plus pemeriksaan database; Orchestrator diuji lewat Manual Run/E2E.
 
 ```powershell
 docker compose up -d
+# Database SQLite lokal dibuat dari migrasi ter-commit lewat `npm run db:setup`.
+# Database dev lama yang dibuat dengan `db:push` belum punya tabel _prisma_migrations;
+# hapus prisma/dev.db lalu jalankan ulang db:setup sekali (data uji akan di-reseed).
 # Isi POSTGRES_PASSWORD dan REDIS_PASSWORD di .env dengan nilai acak.
 # Set DATABASE_URL PostgreSQL, QUEUE_MODE=redis,
 # REDIS_URL=redis://:<password>@localhost:6379,

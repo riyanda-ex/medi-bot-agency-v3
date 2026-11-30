@@ -91,7 +91,7 @@ paths:
         "403": { description: Forbidden }
   /api/patients:
     get:
-      summary: List patients (masked)
+      summary: List patients (role-redacted; privileged roles see decrypted fields)
       responses:
         "200": { description: Patient list }
         "403": { description: Forbidden }
@@ -149,3 +149,21 @@ paths:
         "200": { description: Run result }
         "202": { description: Queued }
         "403": { description: Forbidden }
+  /api/notifications/approve-send:
+    post:
+      summary: Approve and send a pending notification (mock by default)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [notificationId]
+              properties:
+                notificationId: { type: string }
+                approvalId: { type: string }
+      responses:
+        "200": { description: Notification sent }
+        "400": { description: Approval rejected }
+        "403": { description: Forbidden }
+        "404": { description: Notification not found }

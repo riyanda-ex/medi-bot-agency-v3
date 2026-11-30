@@ -3,14 +3,20 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { canAccessAudit } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function AuditPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
   if (!canAccessAudit(session.user.role)) {
     return (
-      <main className="p-8">
-        <h1 className="text-2xl font-semibold">Akses ditolak</h1>
+      <main className="app-shell">
+        <section className="surface-card surface-card-pad max-w-xl">
+          <h1 className="text-2xl font-semibold">Akses ditolak</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Peran Anda tidak memiliki izin untuk melihat log audit.
+          </p>
+        </section>
       </main>
     );
   }
@@ -22,35 +28,45 @@ export default async function AuditPage() {
   });
 
   return (
-    <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">Audit Log</h1>
-      <p className="text-sm text-muted-foreground">
-        Siapa, kapan, akses siapa, dan alamat IP (retensi 1 tahun).
-      </p>
-      <table className="mt-4 w-full text-left text-sm">
-        <thead className="text-muted-foreground">
-          <tr>
-            <th className="pb-2">Waktu</th>
-            <th>Aktor</th>
-            <th>Peran</th>
-            <th>Aksi</th>
-            <th>Target</th>
-            <th>IP</th>
-          </tr>
-        </thead>
-        <tbody>
-          {logs.map((log) => (
-            <tr key={log.id} className="border-t">
-              <td className="py-2">{log.createdAt.toLocaleString("id-ID")}</td>
-              <td>{log.actor.name}</td>
-              <td>{log.actor.role}</td>
-              <td>{log.action}</td>
-              <td>{log.targetPatientId ?? "-"}</td>
-              <td>{log.ipAddress}</td>
+    <main className="app-shell">
+      <PageHeader
+        eyebrow="Tata kelola"
+        title="Audit Log"
+        description="Siapa, kapan, akses siapa, dan alamat IP untuk setiap aksi penting. Retensi data Operations API 1 tahun."
+      >
+        <span className="chip">100 entri terbaru</span>
+      </PageHeader>
+
+      <section className="table-shell">
+        <table className="w-full text-left text-sm">
+          <thead className="table-head">
+            <tr>
+              <th className="px-5 py-3">Waktu</th>
+              <th className="px-5 py-3">Pengguna</th>
+              <th className="px-5 py-3">Peran</th>
+              <th className="px-5 py-3">Aksi</th>
+              <th className="px-5 py-3">Target</th>
+              <th className="px-5 py-3">IP</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {logs.map((log) => (
+              <tr key={log.id} className="table-row">
+                <td className="px-5 py-3 text-muted-foreground">
+                  {log.createdAt.toLocaleString("id-ID")}
+                </td>
+                <td className="px-5 py-3 font-medium">{log.actor.name}</td>
+                <td className="px-5 py-3">
+                  <span className="chip">{log.actor.role}</span>
+                </td>
+                <td className="px-5 py-3">{log.action}</td>
+                <td className="px-5 py-3 text-muted-foreground">{log.targetPatientId ?? "-"}</td>
+                <td className="px-5 py-3 text-muted-foreground">{log.ipAddress}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
     </main>
   );
 }

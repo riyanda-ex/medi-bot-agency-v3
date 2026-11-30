@@ -56,17 +56,17 @@ export function ApprovalPanel({
   }
 
   return (
-    <section className="rounded-lg border border-amber-300 bg-amber-50 p-4">
-      <h2 className="font-semibold">Approval pengiriman nyata</h2>
+    <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-card sm:p-6">
+      <h2 className="section-title text-amber-900">Approval pengiriman nyata</h2>
       <p className="mt-1 text-sm text-amber-800">
         Berikan approval hanya untuk tindakan yang Anda setujui. Berlaku 30 menit dan tercatat di
         audit.
       </p>
-      <form onSubmit={handleSubmit} className="mt-3 space-y-3 text-sm">
-        <label className="block font-medium">
+      <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-sm">
+        <label className="field-label">
           Jenis
           <select
-            className="mt-1 w-full rounded-md border bg-white px-3 py-2"
+            className="field-input"
             value={scope}
             onChange={(event) => changeScope(event.target.value as "URGENT" | "REPORT")}
           >
@@ -76,10 +76,10 @@ export function ApprovalPanel({
         </label>
 
         {scope === "URGENT" ? (
-          <label className="block font-medium">
+          <label className="field-label">
             Triage log
             <select
-              className="mt-1 w-full rounded-md border bg-white px-3 py-2"
+              className="field-input"
               value={resourceId}
               onChange={(event) => setResourceId(event.target.value)}
               required
@@ -93,21 +93,26 @@ export function ApprovalPanel({
             </select>
           </label>
         ) : (
-          <p className="rounded border bg-white px-3 py-2">Resource: laporan tanggal {today}</p>
+          <p className="alert border-amber-200 bg-white text-amber-800">
+            Resource: laporan tanggal {today}
+          </p>
         )}
 
-        <fieldset className="flex flex-wrap gap-3">
-          <legend className="font-medium">Kanal yang disetujui</legend>
-          {["WHATSAPP", "CALL", "EMAIL", "ESCALATION"].map((channel) => (
-            <label key={channel} className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={channels.includes(channel)}
-                onChange={() => toggleChannel(channel)}
-              />
-              {channel}
-            </label>
-          ))}
+        <fieldset className="rounded-xl border border-amber-200 bg-white/70 p-3">
+          <legend className="px-1 font-medium text-amber-900">Kanal yang disetujui</legend>
+          <div className="mt-2 flex flex-wrap gap-4">
+            {["WHATSAPP", "CALL", "EMAIL", "ESCALATION"].map((channel) => (
+              <label key={channel} className="flex items-center gap-2 text-amber-900">
+                <input
+                  type="checkbox"
+                  checked={channels.includes(channel)}
+                  onChange={() => toggleChannel(channel)}
+                  className="h-4 w-4 rounded border-amber-300 text-primary focus:ring-primary"
+                />
+                {channel}
+              </label>
+            ))}
+          </div>
         </fieldset>
 
         <Button type="submit" disabled={loading || !resourceId || channels.length === 0}>
@@ -116,7 +121,7 @@ export function ApprovalPanel({
       </form>
 
       {result?.approvalId ? (
-        <p className="mt-3 break-all rounded bg-white p-3 text-xs">
+        <p className="alert mt-4 break-all border-amber-200 bg-white text-xs text-amber-900">
           Approval ID: <strong>{result.approvalId}</strong>
           <br />
           Berlaku sampai: {result.expiresAt}
@@ -124,7 +129,9 @@ export function ApprovalPanel({
           Masukkan ID ini pada form triage atau generate laporan bila pengiriman nyata diaktifkan.
         </p>
       ) : null}
-      {result?.error ? <p className="mt-3 text-sm text-red-700">{result.error}</p> : null}
+      {result?.error ? (
+        <p className="alert mt-4 border-red-200 bg-white text-red-700">{result.error}</p>
+      ) : null}
     </section>
   );
 }

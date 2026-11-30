@@ -8,6 +8,8 @@ import { decryptField, maskNik, maskPhone, signPayload } from "@/lib/crypto";
 import { type Role, hasPermission, canViewDiagnosis } from "@/lib/rbac";
 import { isPlaceholderSecret } from "@/lib/env";
 import { writeAgentLog } from "@/lib/agentLog";
+import { purgeOldApiLogs } from "@/lib/apiLog";
+import { logger } from "@/lib/logger";
 
 export const AUDIT_RETENTION_DAYS = 365;
 
@@ -115,6 +117,7 @@ export interface SecurityStatus {
   outboundAllowed: boolean;
   auditRetentionDays: number;
   auditOlderThanRetention: number;
+  apiLogPurge: { deleted: number; cutoff: string };
   checkedAt: string;
 }
 
@@ -128,12 +131,20 @@ export async function runSecurityGuard(): Promise<SecurityStatus> {
     await prisma.auditLog.deleteMany({ where: { createdAt: { lt: cutoff } } });
   }
 
+  // API_LOG_RETENTION_DAYS/API_LOG_PURGE_ENABLED sebelumnya hanya konfigurasi.
+  // Jalankan purge sebagai bagian Security Guard harian.
+  const apiLogPurge = await purgeOldApiLogs().catch((error) => {
+    logger.warn("api_log.purge_failed", { error: (error as Error).message });
+    return { deleted: 0, cutoff: new Date().toISOString() };
+  });
+
   const status: SecurityStatus = {
     encryptionKeyConfigured: !isPlaceholderSecret(key) && key.length >= 32,
     syncMode: process.env.SYNC_MODE === "true",
     outboundAllowed: process.env.ALLOW_REAL_OUTBOUND === "true",
     auditRetentionDays: AUDIT_RETENTION_DAYS,
     auditOlderThanRetention: expired,
+    apiLogPurge,
     checkedAt: new Date().toISOString()
   };
 

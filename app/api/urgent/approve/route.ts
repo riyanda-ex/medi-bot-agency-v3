@@ -7,7 +7,7 @@ import { createApiContext, deny, guardOrigin, guardRateLimit, ok } from "@/lib/a
 import { auditApiAccess } from "@/lib/audit";
 
 const bodySchema = z.object({
-  scope: z.enum(["URGENT", "REPORT"]),
+  scope: z.enum(["URGENT", "REPORT", "NOTIFICATION"]),
   resourceId: z.string().min(1),
   channels: z
     .array(z.enum(["WHATSAPP", "CALL", "EMAIL", "ESCALATION"]))
@@ -44,6 +44,28 @@ export async function POST(request: Request): Promise<NextResponse> {
     });
     if (!log) return deny(ctx, 404, "Triage log tidak ditemukan.", "OUTBOUND_APPROVAL_NOT_FOUND");
   }
+  if (scope === "NOTIFICATION") {
+    const notification = await prisma.notification.findUnique({
+      where: { id: resourceId },
+      select: { status: true }
+    });
+    if (!notification || notification.status !== "NEEDS_APPROVAL") {
+      return deny(
+        ctx,
+        404,
+        "Notifikasi yang menunggu approval tidak ditemukan.",
+        "OUTBOUND_APPROVAL_NOT_FOUND"
+      );
+    }
+    if (!channels.includes("WHATSAPP")) {
+      return deny(
+        ctx,
+        400,
+        "Notifikasi hanya mendukung kanal WHATSAPP.",
+        "OUTBOUND_APPROVAL_CHANNEL_INVALID"
+      );
+    }
+  }
   const approval = await createApproval({
     scope,
     resourceId,
@@ -51,6 +73,14 @@ export async function POST(request: Request): Promise<NextResponse> {
     role: ctx.role,
     channels
   });
+  if (scope === "NOTIFICATION") {
+    // Simpan approvalId agar dispatcher terjadwal bisa menyelesaikan notifikasi
+    // NEEDS_APPROVAL tanpa menunggu permintaan kirim manual.
+    await prisma.notification.update({
+      where: { id: resourceId },
+      data: { approvalId: approval.approvalId }
+    });
+  }
   await auditApiAccess({
     request: ctx.request,
     session: ctx.session,

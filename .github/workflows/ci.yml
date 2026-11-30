@@ -59,7 +59,8 @@ jobs:
         env:
           POSTGRES_DB: medibot
           POSTGRES_USER: medibot
-          POSTGRES_PASSWORD: medibot_ci_password
+          # Rahasia CI opsional; fallback hanya untuk credential DB uji (bukan data pasien).
+          POSTGRES_PASSWORD: ${{ secrets.MEDIBOT_CI_DB_PASSWORD || 'medibot_ci_password' }}
         ports:
           - 5432:5432
         options: >-
@@ -77,7 +78,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://medibot:medibot_ci_password@localhost:5432/medibot?schema=public
+      DATABASE_URL: postgresql://medibot:${{ secrets.MEDIBOT_CI_DB_PASSWORD || 'medibot_ci_password' }}@localhost:5432/medibot?schema=public
       REDIS_URL: redis://localhost:6379
       SYNC_MODE: "false"
     steps:
@@ -117,7 +118,8 @@ jobs:
         env:
           POSTGRES_DB: medibot
           POSTGRES_USER: medibot
-          POSTGRES_PASSWORD: medibot_ci_password
+          # Rahasia CI opsional; fallback hanya untuk credential DB uji (bukan data pasien).
+          POSTGRES_PASSWORD: ${{ secrets.MEDIBOT_CI_DB_PASSWORD || 'medibot_ci_password' }}
         ports:
           - 5432:5432
         options: >-
@@ -135,7 +137,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://medibot:medibot_ci_password@localhost:5432/medibot?schema=public
+      DATABASE_URL: postgresql://medibot:${{ secrets.MEDIBOT_CI_DB_PASSWORD || 'medibot_ci_password' }}@localhost:5432/medibot?schema=public
       REDIS_URL: redis://localhost:6379
       SYNC_MODE: "false"
       QUEUE_MODE: redis

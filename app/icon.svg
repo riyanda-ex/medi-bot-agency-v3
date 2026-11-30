@@ -1,5 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0ea5e9"/>
-  <path d="M32 14v36M14 32h36" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
-  <circle cx="32" cy="32" r="10" fill="none" stroke="#e0f2fe" stroke-width="4"/>
+  <defs>
+    <linearGradient id="medibot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d9488" />
+      <stop offset="1" stop-color="#1d4ed8" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#medibot)" />
+  <path d="M32 10 50 17v13c0 11.5-7.2 19-18 24-10.8-5-18-12.5-18-24V17l18-7Z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" />
+  <path d="M32 21v22M21 32h22" stroke="#fff" stroke-width="7" stroke-linecap="round" />
 </svg>

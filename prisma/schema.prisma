@@ -251,11 +251,29 @@ model Notification {
   template    String
   payload     String
   status      String
+  approvalId  String?
   scheduledAt DateTime?
   sentAt      DateTime?
   createdAt   DateTime  @default(now())
 
   @@index([status, scheduledAt])
+  @@index([approvalId])
+}
+
+// Konsumsi approval. Unique (approvalId, actionKey) mencegah replay aksi yang sama
+// namun tetap mengizinkan satu approval untuk tahap berbeda (urgent T+0/2/5/15 mnt).
+model ApprovalUse {
+  id         String   @id @default(cuid())
+  approvalId String
+  scope      String
+  resourceId String
+  actionKey  String   @default("default")
+  actorId    String?
+  usedAt     DateTime @default(now())
+
+  @@unique([approvalId, actionKey])
+  @@index([approvalId])
+  @@index([usedAt])
 }
 
 model Appointment {

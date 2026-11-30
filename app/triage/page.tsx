@@ -11,9 +11,13 @@ export default async function TriagePage() {
 
   if (!hasPermission(session.user.role, "triage:read")) {
     return (
-      <main className="p-8">
-        <h1 className="text-2xl font-semibold">Akses ditolak</h1>
-        <p className="text-sm text-muted-foreground">Peran Anda tidak memiliki izin triage.</p>
+      <main className="app-shell">
+        <section className="surface-card surface-card-pad max-w-xl">
+          <h1 className="text-2xl font-semibold">Akses ditolak</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Peran Anda tidak memiliki izin untuk melihat atau menjalankan triase.
+          </p>
+        </section>
       </main>
     );
   }

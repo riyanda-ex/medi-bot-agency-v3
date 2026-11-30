@@ -17,23 +17,24 @@ export default function ErrorPage({
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-      <div className="w-full max-w-lg rounded-xl border bg-white p-6 shadow-sm">
-        <h2 className="text-xl font-semibold text-slate-900">Terjadi kesalahan</h2>
-        <p className="mt-2 text-sm text-slate-600">
+    <main className="flex min-h-screen items-center justify-center px-4 py-10">
+      <section className="surface-card surface-card-pad w-full max-w-lg">
+        <span className="chip border-red-200 bg-red-50 text-red-700">Gangguan sistem</span>
+        <h1 className="mt-4 text-2xl font-semibold">Terjadi kesalahan</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
           Sistem mengalami gangguan saat memproses permintaan. Silakan coba lagi. Jika berlanjut,
           hubungi administrator.
         </p>
         {error.digest ? (
-          <p className="mt-3 text-xs text-slate-500">Referensi: {error.digest}</p>
+          <p className="mt-3 text-xs text-muted-foreground">Referensi: {error.digest}</p>
         ) : null}
-        <div className="mt-4 flex gap-2">
+        <div className="mt-6 flex flex-wrap gap-3">
           <Button onClick={reset}>Coba lagi</Button>
           <Button variant="outline" onClick={() => router.push("/dashboard")}>
             Ke Dashboard
           </Button>
         </div>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { triageBadgeClass, type TriageLevel } from "@/lib/triageRules";
 
 interface PatientOption {
@@ -114,103 +115,128 @@ export function TriageForm({ patients }: { patients: PatientOption[] }) {
   }
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 p-8">
-      <header>
-        <h1 className="text-2xl font-semibold">Triage Pasien</h1>
-        <p className="text-sm text-muted-foreground">
-          Hasil MERAH muncul segera setelah submit. Default semua pesan bersifat simulasi;
-          pengiriman nyata hanya berjalan dengan ALLOW_REAL_OUTBOUND=true dan approval DOKTER/ADMIN.
-        </p>
-      </header>
+    <main className="app-shell max-w-5xl">
+      <PageHeader
+        eyebrow="Penilaian awal"
+        title="Triage Pasien"
+        description="Isi tanda vital pasien untuk mendapatkan level triase. Hasil MERAH memicu tindak lanjut urgent bersifat simulasi sampai approval dan outbound nyata dikonfigurasi."
+      >
+        <span className="chip">Mode simulasi</span>
+      </PageHeader>
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border bg-white p-6">
-        <label className="block text-sm font-medium">
-          Pasien
-          <select
-            className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
-            value={patientId}
-            onChange={(event) => setPatientId(event.target.value)}
-          >
-            {patients.map((patient) => (
-              <option key={patient.id} value={patient.id}>
-                {patient.name} — {patient.nikMasked}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          {fields.map((field) => (
-            <label key={field.key} className="block text-sm font-medium">
-              {field.label}
-              <input
-                className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
-                type="number"
-                step="any"
-                placeholder={field.placeholder}
-                value={values[field.key]}
-                onChange={(event) => setValue(field.key, event.target.value)}
-              />
-            </label>
-          ))}
+      <form onSubmit={handleSubmit} className="surface-card surface-card-pad space-y-6">
+        <div>
+          <h2 className="section-title">Data pasien</h2>
+          <label className="field-label mt-3 max-w-md">
+            Pasien
+            <select
+              className="field-input"
+              value={patientId}
+              onChange={(event) => setPatientId(event.target.value)}
+            >
+              {patients.map((patient) => (
+                <option key={patient.id} value={patient.id}>
+                  {patient.name} — {patient.nikMasked}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
-        <label className="block text-sm font-medium">
-          Approval ID (opsional, untuk pengiriman nyata)
-          <input
-            className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
-            type="text"
-            placeholder="Apr-... (dari panel approval)"
-            value={approvalId}
-            onChange={(event) => setApprovalId(event.target.value)}
-          />
-        </label>
+        <div className="border-t border-border/70 pt-6">
+          <h2 className="section-title">Tanda vital</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Kosongkan field yang tidak tersedia. Kategori MERAH/KUNING/HIJAU dihitung dari aturan
+            internal yang belum tervalidasi secara klinis.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {fields.map((field) => (
+              <label key={field.key} className="field-label">
+                {field.label}
+                <input
+                  className="field-input"
+                  type="number"
+                  step="any"
+                  placeholder={field.placeholder}
+                  value={values[field.key]}
+                  onChange={(event) => setValue(field.key, event.target.value)}
+                />
+              </label>
+            ))}
+          </div>
+        </div>
 
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
-        <Button type="submit" disabled={loading || !patientId}>
-          {loading ? "Memproses..." : "Jalankan Triage"}
-        </Button>
+        <div className="border-t border-border/70 pt-6">
+          <label className="field-label max-w-md">
+            Approval ID (opsional, untuk pengiriman nyata)
+            <input
+              className="field-input"
+              type="text"
+              placeholder="Apr-... (dari panel approval)"
+              value={approvalId}
+              onChange={(event) => setApprovalId(event.target.value)}
+            />
+          </label>
+        </div>
+
+        {error ? <p className="alert border-red-200 bg-red-50 text-red-700">{error}</p> : null}
+
+        <div className="flex flex-wrap items-center gap-3 border-t border-border/70 pt-6">
+          <Button type="submit" disabled={loading || !patientId} size="lg">
+            {loading ? "Memproses..." : "Jalankan Triage"}
+          </Button>
+          <span className="text-xs text-muted-foreground">Setiap hasil tercatat di audit log.</span>
+        </div>
       </form>
 
       {result ? (
-        <section className="space-y-4 rounded-xl border bg-white p-6">
-          <div className="flex items-center gap-3">
-            <span className={`rounded px-3 py-1 font-bold ${triageBadgeClass(result.level)}`}>
+        <section className="surface-card surface-card-pad mt-6 space-y-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold ${triageBadgeClass(result.level)}`}
+            >
               {result.level}
             </span>
             <span className="text-sm text-muted-foreground">
               {result.patientName} — diproses dalam {result.latencyMs} ms
             </span>
           </div>
-          <ul className="list-inside list-disc text-sm">
-            {result.reasons.map((reason) => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
+
+          <div>
+            <h2 className="section-title">Alasan keputusan</h2>
+            <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-foreground/80">
+              {result.reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </div>
+
           {result.needsReview ? (
-            <p className="text-sm text-amber-700">
-              Perlu tinjauan tenaga klinis (data tidak lengkap atau status MERAH).
+            <p className="alert border-amber-200 bg-amber-50 text-amber-800">
+              Perlu tinjauan tenaga klinis karena data tidak lengkap atau status MERAH.
             </p>
           ) : null}
 
           {result.level === "MERAH" ? (
-            <div className="space-y-3 border-t pt-4">
-              <p className="font-medium">Tindak lanjut urgent</p>
-              <Button variant="destructive" onClick={handleSimulate}>
-                Simulasi Panggilan Urgent
-              </Button>
+            <div className="space-y-3 border-t border-border/70 pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="section-title">Tindak lanjut urgent</h2>
+                <Button variant="destructive" onClick={handleSimulate}>
+                  Simulasi Panggilan Urgent
+                </Button>
+              </div>
               {stages.length > 0 ? (
                 <ol className="space-y-2 text-sm">
                   {stages.map((stage) => (
                     <li
                       key={`${stage.label}-${stage.offsetSeconds}`}
-                      className="rounded border p-3"
+                      className="rounded-xl border border-border/70 bg-surface-muted/60 p-3"
                     >
                       <span className="font-semibold">
                         T+{stage.offsetSeconds} detik — {stage.label}
                       </span>
-                      <span className="ml-2">{stage.status}</span>
-                      <p className="text-muted-foreground">{stage.detail}</p>
+                      <span className="ml-2 text-muted-foreground">{stage.status}</span>
+                      <p className="mt-1 text-muted-foreground">{stage.detail}</p>
                     </li>
                   ))}
                 </ol>

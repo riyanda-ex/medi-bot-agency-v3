@@ -1,6 +1,6 @@
 /**
  * AGENT 1 - RME ANALYZER
- * Validasi 12 field wajib RME, skor 0-100, MERAH bila < 70.
+ * Validasi 13 field wajib RME, skor 0-100, MERAH bila < 70.
  * Error kritiss: duplikat NIK, alergi Penicillin + Amoxicillin,
  * kehamilan + obat kategori X.
  */

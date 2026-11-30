@@ -141,12 +141,18 @@ async function main(): Promise<void> {
     );
   }
 
-  const seedPassword = process.env.SEED_PASSWORD ?? "password123";
+  // `??` tidak cukup: .env.example lama berisi string kosong yang menghasilkan
+  // kata sandi kosong walaupun dokumentasi menjanjikan `password123`.
+  const seedPassword = process.env.SEED_PASSWORD || "password123";
   if (production && !isProductionSecret(seedPassword)) {
     throw new Error("Produksi mensyaratkan SEED_PASSWORD acak minimal 32 byte untuk akun uji.");
   }
+  if (!production && seedPassword.length < 8) {
+    throw new Error("SEED_PASSWORD lokal minimal 8 karakter (atau kosongkan untuk default uji).");
+  }
 
   console.log("[SEED] Membersihkan data dummy sebelumnya...");
+  await prisma.approvalUse.deleteMany();
   await prisma.urgentCall.deleteMany();
   await prisma.triageLog.deleteMany();
   await prisma.notification.deleteMany();
@@ -423,8 +429,9 @@ async function main(): Promise<void> {
       "[SEED] Akun uji memakai SEED_PASSWORD dari environment (tidak ditampilkan di log)."
     );
   } else {
+    const passwordLabel = process.env.SEED_PASSWORD ? "password dari SEED_PASSWORD" : "password123";
     console.log(
-      "[SEED] Login uji lokal: dokter@klinik.example / resepsionis@klinik.example / password123"
+      `[SEED] Login uji lokal: dokter@klinik.example / resepsionis@klinik.example / ${passwordLabel}`
     );
   }
 }

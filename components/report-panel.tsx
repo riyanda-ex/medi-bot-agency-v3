@@ -18,6 +18,14 @@ interface ReportSummary {
   pendingClaims: number;
 }
 
+const summaryLabels: Array<{ key: keyof Omit<ReportSummary, "id" | "date">; label: string }> = [
+  { key: "newPatients", label: "Pasien baru" },
+  { key: "controls", label: "Kontrol" },
+  { key: "cancelled", label: "Dibatalkan" },
+  { key: "urgent", label: "MERAH" },
+  { key: "pendingClaims", label: "Klaim pending" }
+];
+
 export function ReportPanel({ initial }: { initial: ReportSummary | null }) {
   const [report, setReport] = useState<ReportSummary | null>(initial);
   const [visits7Days, setVisits7Days] = useState<Visit7Day[]>([]);
@@ -55,71 +63,70 @@ export function ReportPanel({ initial }: { initial: ReportSummary | null }) {
   const maxVisits = Math.max(1, ...visits7Days.map((item) => item.total));
 
   return (
-    <section className="space-y-4 rounded-xl border bg-white p-6">
+    <section className="surface-card surface-card-pad space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={generate} disabled={loading}>
+        <Button onClick={generate} disabled={loading} size="lg">
           {loading ? "Membuat..." : "Buat Laporan Harian"}
         </Button>
-        <a
-          className="rounded-md border px-4 py-2 text-sm hover:bg-muted"
-          href="/api/reports/download?type=pdf"
-        >
-          Download PDF
-        </a>
-        <a
-          className="rounded-md border px-4 py-2 text-sm hover:bg-muted"
-          href="/api/reports/download?type=excel"
-        >
-          Download Excel
-        </a>
+        <Button asChild variant="outline">
+          <a href="/api/reports/download?type=pdf">Download PDF</a>
+        </Button>
+        <Button asChild variant="outline">
+          <a href="/api/reports/download?type=excel">Download Excel</a>
+        </Button>
       </div>
-      <label className="block max-w-md text-sm font-medium">
+
+      <label className="field-label max-w-md">
         Approval ID email (opsional, untuk pengiriman nyata)
         <input
-          className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+          className="field-input"
           type="text"
           value={approvalId}
           onChange={(event) => setApprovalId(event.target.value)}
           placeholder="Apr-... (dari panel approval)"
         />
       </label>
-      {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}
+
+      {message ? (
+        <p className="alert border-border bg-surface-muted text-muted-foreground">{message}</p>
+      ) : null}
+
       {report ? (
-        <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-5">
-          <div>
-            Pasien baru: <strong>{report.newPatients}</strong>
+        <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="section-title">Ringkasan {report.date}</h2>
+            <span className="chip">Laporan tersimpan</span>
           </div>
-          <div>
-            Kontrol: <strong>{report.controls}</strong>
-          </div>
-          <div>
-            Batal: <strong>{report.cancelled}</strong>
-          </div>
-          <div>
-            MERAH: <strong>{report.urgent}</strong>
-          </div>
-          <div>
-            Klaim pending: <strong>{report.pendingClaims}</strong>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {summaryLabels.map((item) => (
+              <div
+                key={item.key}
+                className="rounded-xl border border-border/70 bg-surface-muted/50 p-4"
+              >
+                <p className="stat-label">{item.label}</p>
+                <p className="mt-1 text-2xl font-semibold">{report[item.key]}</p>
+              </div>
+            ))}
           </div>
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          Belum ada laporan. Klik tombol untuk membuat.
+          Belum ada laporan. Klik tombol untuk membuat ringkasan hari ini.
         </p>
       )}
 
       {visits7Days.length > 0 ? (
-        <div className="rounded-lg border p-4">
-          <p className="text-sm font-semibold">Kunjungan 7 hari terakhir</p>
-          <div className="mt-3 flex h-32 items-end gap-2">
+        <div className="rounded-2xl border border-border/70 bg-surface p-5">
+          <h2 className="section-title">Kunjungan 7 hari terakhir</h2>
+          <div className="mt-4 flex h-36 items-end gap-2">
             {visits7Days.map((item) => (
-              <div key={item.date} className="flex flex-1 flex-col items-center gap-1">
+              <div key={item.date} className="flex flex-1 flex-col items-center gap-2">
                 <div
-                  className="w-full rounded-t bg-emerald-500"
+                  className="w-full rounded-t-lg bg-primary/80 transition-opacity hover:opacity-70"
                   style={{ height: `${Math.max(4, (item.total / maxVisits) * 100)}%` }}
                   title={`${item.date}: ${item.total}`}
                 />
-                <span className="text-[10px] text-muted-foreground">{item.date.slice(5)}</span>
+                <span className="text-[11px] text-muted-foreground">{item.date.slice(5)}</span>
               </div>
             ))}
           </div>

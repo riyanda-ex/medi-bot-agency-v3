@@ -15,6 +15,9 @@ export const PERMISSIONS: Record<Role, readonly string[]> = {
   ADMIN: [
     "patient:read",
     "patient:write",
+    "patient:read_nik",
+    "patient:read_contact",
+    "patient:read_diagnosis",
     "diagnosis:read",
     "triage:read",
     "triage:write",
@@ -27,6 +30,9 @@ export const PERMISSIONS: Record<Role, readonly string[]> = {
   ],
   DOKTER: [
     "patient:read",
+    "patient:read_nik",
+    "patient:read_contact",
+    "patient:read_diagnosis",
     "diagnosis:read",
     "triage:read",
     "triage:write",
@@ -35,7 +41,13 @@ export const PERMISSIONS: Record<Role, readonly string[]> = {
     "appointment:read",
     "outbound:approve"
   ],
-  PERAWAT: ["patient:read", "triage:read", "triage:write", "appointment:read"],
+  PERAWAT: [
+    "patient:read",
+    "patient:read_contact",
+    "triage:read",
+    "triage:write",
+    "appointment:read"
+  ],
   RESEPSIONIS: ["appointment:read", "appointment:write", "queue:read"],
   PASIEN: ["own:read", "own:appointment"],
   TIDAK_AKTIF: []
@@ -55,6 +67,19 @@ export function hasPermission(role: Role, permission: string): boolean {
 
 export function canViewDiagnosis(role: Role): boolean {
   return hasPermission(role, "diagnosis:read");
+}
+
+/** Izin granular untuk daftar pasien. Fail-closed untuk peran tanpa izin eksplisit. */
+export function canReadPatientNik(role: Role): boolean {
+  return hasPermission(role, "patient:read_nik");
+}
+
+export function canReadPatientContact(role: Role): boolean {
+  return hasPermission(role, "patient:read_contact");
+}
+
+export function canReadPatientDiagnosis(role: Role): boolean {
+  return hasPermission(role, "patient:read_diagnosis") && canViewDiagnosis(role);
 }
 
 export function canViewTriage(role: Role): boolean {

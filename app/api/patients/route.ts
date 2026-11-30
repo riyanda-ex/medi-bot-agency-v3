@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { maskNik } from "@/lib/crypto";
+import { decryptField, maskNik } from "@/lib/crypto";
+import { canViewDiagnosis, type Role } from "@/lib/rbac";
 import { createApiContext, deny, guardRateLimit, ok, requirePermission } from "@/lib/apiRoute";
 
 export async function GET(request: Request): Promise<NextResponse> {
@@ -15,7 +16,8 @@ export async function GET(request: Request): Promise<NextResponse> {
   );
   if (limited) return limited;
   const canReadNik = requirePermission(ctx, "patient:read_nik");
-  const canReadDiagnosis = requirePermission(ctx, "patient:read_diagnosis");
+  const canReadDiagnosis =
+    requirePermission(ctx, "patient:read_diagnosis") && canViewDiagnosis(ctx.role as Role);
   const canReadContact = requirePermission(ctx, "patient:read_contact");
   const patients = await prisma.patient.findMany({
     include: {
@@ -34,10 +36,12 @@ export async function GET(request: Request): Promise<NextResponse> {
     return {
       id: p.id,
       name: p.name,
-      nik: canReadNik ? maskNik(p.nikEncrypted) : "************",
+      // Dekripsi hanya setelah otorisasi. `nikEncrypted` adalah ciphertext,
+      // bukan NIK; masking ciphertext menghasilkan bintang tanpa informasi.
+      nik: canReadNik ? decryptField(p.nikEncrypted) : maskNik(p.nikMasked),
       birthDate: p.birthDate.toISOString(),
       gender: "-",
-      phone: canReadContact ? "********" : "********",
+      phone: canReadContact ? decryptField(p.phoneEncrypted) : "********",
       address: canReadContact ? p.address : "Dibatasi",
       bpjsNo: null,
       insuranceType: null,

@@ -5,6 +5,8 @@
  * hanya dengan mengirim string `approvedBy` lewat payload antrean.
  */
 
+import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, normalizeRole } from "@/lib/rbac";
 import { signPayload, verifyPayloadSignature } from "@/lib/crypto";
@@ -13,7 +15,7 @@ import { requireHumanApproval } from "@/lib/env";
 export const APPROVAL_ACTION = "OUTBOUND_APPROVAL";
 export const APPROVAL_TTL_MS = 30 * 60_000;
 
-export type ApprovalScope = "URGENT" | "REPORT";
+export type ApprovalScope = "URGENT" | "REPORT" | "NOTIFICATION";
 
 export interface ApprovalRecord {
   approvalId: string;
@@ -51,7 +53,7 @@ export async function createApproval(input: {
   channels: string[];
 }): Promise<ApprovalRecord> {
   const record: ApprovalRecord = {
-    approvalId: `apr-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+    approvalId: `apr-${randomUUID()}`,
     scope: input.scope,
     resourceId: input.resourceId,
     approverId: input.approverId,
@@ -77,10 +79,22 @@ export async function createApproval(input: {
   return record;
 }
 
+export interface VerifyApprovalOptions {
+  /** Default true: approval hangus setelah dipakai satu kali. */
+  consume?: boolean;
+  /** Kanal yang diizinkan untuk tindakan ini (dibandingkan dengan approval). */
+  channels?: string[];
+  /** Aktor yang memakai approval, dicatat di tabel konsumsi. */
+  actorId?: string;
+  /** Penanda aksi (misal offset tahap urgent) agar tiap tahap hanya bisa dipakai sekali. */
+  actionKey?: string;
+}
+
 export async function verifyApproval(
   approvalId: string | undefined,
   scope: ApprovalScope,
-  resourceId: string
+  resourceId: string,
+  options: VerifyApprovalOptions = {}
 ): Promise<ApprovalVerification> {
   if (!requireHumanApproval()) {
     return { ok: true, reason: "Approval tidak diwajibkan di lingkungan pengembangan." };
@@ -119,6 +133,12 @@ export async function verifyApproval(
   if (record.scope !== scope || record.resourceId !== resourceId) {
     return { ok: false, reason: "Approval tidak sesuai dengan tindakan ini." };
   }
+  if (options.channels && options.channels.length > 0) {
+    const allowed = new Set(record.channels);
+    if (!options.channels.every((channel) => allowed.has(channel))) {
+      return { ok: false, reason: "Approval tidak mencakup kanal pengiriman ini." };
+    }
+  }
   if (Date.parse(record.expiresAt) < Date.now()) {
     return { ok: false, reason: "Approval kedaluwarsa." };
   }
@@ -133,6 +153,27 @@ export async function verifyApproval(
     !hasPermission(normalizeRole(approver.role), "outbound:approve")
   ) {
     return { ok: false, reason: "Penyetuju tidak berwenang atau sudah dinonaktifkan." };
+  }
+
+  if (options.consume !== false) {
+    try {
+      await prisma.approvalUse.create({
+        data: {
+          approvalId: approvalId as string,
+          scope,
+          resourceId,
+          actionKey: options.actionKey ?? "default",
+          actorId: options.actorId ?? null
+        }
+      });
+    } catch (error) {
+      const replay =
+        error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+      return {
+        ok: false,
+        reason: replay ? "Approval sudah dipakai." : "Gagal mencatat pemakaian approval."
+      };
+    }
   }
 
   return { ok: true, reason: "Approval valid.", approverId: record.approverId };

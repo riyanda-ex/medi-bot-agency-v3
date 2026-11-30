@@ -92,6 +92,24 @@ async function main() {
   const patients = patientsBody.patients ?? [];
   await check("Daftar pasien tersedia", patients.length === 20, `${patients.length} pasien`);
 
+  const privilegedRow = patients.find(
+    (row) =>
+      /^\d{16}$/.test(row.nik ?? "") &&
+      row.address !== "Dibatasi" &&
+      row.lastVisit?.diagnosis === EXPECTED_DIAGNOSIS
+  );
+  await check(
+    "DOKTER melihat NIK, alamat, dan diagnosis nyata di /api/patients",
+    Boolean(privilegedRow),
+    privilegedRow ? `${privilegedRow.nik} | ${privilegedRow.lastVisit.diagnosis}` : "data termasker"
+  );
+  const receptionistList = await fetch(`${BASE}/api/patients`, { headers: receptionistAuth });
+  await check(
+    "RESEPSIONIS diblokir daftar pasien",
+    receptionistList.status === 403,
+    `status=${receptionistList.status}`
+  );
+
   // Cari pasien yang rekam medisnya memuat diagnosis MERAH dari seed.
   // Urutan daftar pasien alphabetical, jadi tidak bisa mengasumsikan patients[0].
   let diagnosisPatientId = "";
