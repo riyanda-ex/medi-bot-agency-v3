@@ -9,6 +9,8 @@ declare module "next-auth" {
       patientId?: string;
       doctorId?: string;
       invalid?: boolean;
+      mfaRequired?: boolean;
+      mfaEnrolled?: boolean;
     } & DefaultSession["user"];
   }
 
@@ -18,6 +20,8 @@ declare module "next-auth" {
     patientId?: string | null;
     doctorId?: string | null;
     tokenVersion?: number;
+    mfaRequired?: boolean;
+    mfaEnrolled?: boolean;
   }
 }
 
@@ -28,5 +32,7 @@ declare module "next-auth/jwt" {
     doctorId?: string;
     tokenVersion?: number;
     invalid?: boolean;
+    mfaRequired?: boolean;
+    mfaEnrolled?: boolean;
   }
 }

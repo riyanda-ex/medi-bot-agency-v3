@@ -11,13 +11,13 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/**/*.test.ts", "fixes/**/*.test.ts"],
+    include: ["tests/**/*.test.ts", "tests/**/*.test.mjs", "fixes/**/*.test.ts"],
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "lcov"],
       reportsDirectory: "coverage",
       include: ["lib/**/*.ts", "agents/**/*.ts"],
-      exclude: ["**/*.d.ts", "**/*.test.ts"],
+      exclude: ["**/*.d.ts", "**/*.test.ts", "**/*.test.mjs"],
       thresholds: {
         lines: 22,
         functions: 29,

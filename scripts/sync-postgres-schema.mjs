@@ -15,3 +15,6 @@ const postgresSchema = original.replace('provider = "sqlite"', 'provider = "post
 await writeFile(target, postgresSchema, "utf8");
 console.log("[SYNC] prisma/schema.postgres.prisma dibuat dari schema.prisma.");
 console.log("[SYNC] Pastikan DATABASE_URL mengarah ke PostgreSQL sebelum generate.");
+console.log(
+  "[SYNC] Generate PG akan mengganti client di generated/prisma; kembali ke SQLite dengan npm run prisma:generate (atau npm run prisma:check)."
+);

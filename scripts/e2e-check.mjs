@@ -1,5 +1,9 @@
-const BASE = process.env.BASE_URL ?? "http://localhost:3000";
-const PASSWORD = process.env.E2E_PASSWORD ?? "password123";
+import "dotenv/config";
+import { BASE, authHeaders, ensurePrivilegedSession, loginSession } from "./lib/e2e-auth.mjs";
+
+if (!process.env.E2E_PASSWORD) {
+  throw new Error("E2E_PASSWORD wajib diisi (tidak ada kata sandi uji bawaan).");
+}
 const EXPECTED_DIAGNOSIS = process.env.E2E_EXPECTED_DIAGNOSIS ?? "Perlu tindak lanjut segera";
 
 const accounts = {
@@ -8,49 +12,6 @@ const accounts = {
   admin: process.env.E2E_ADMIN_EMAIL ?? "admin@klinik.example",
   patient: process.env.E2E_PATIENT_EMAIL ?? "pasien@klinik.example"
 };
-
-function storeCookies(response, jar) {
-  for (const raw of response.headers.getSetCookie()) {
-    const pair = raw.split(";")[0];
-    const separator = pair.indexOf("=");
-    if (separator > 0) jar.set(pair.slice(0, separator), pair.slice(separator + 1));
-  }
-}
-
-function cookieHeader(jar) {
-  return [...jar.entries()].map(([key, value]) => `${key}=${value}`).join("; ");
-}
-
-async function login(email, password = PASSWORD) {
-  const jar = new Map();
-  const csrfResponse = await fetch(`${BASE}/api/auth/csrf`, {
-    headers: { cookie: cookieHeader(jar) }
-  });
-  storeCookies(csrfResponse, jar);
-  const { csrfToken } = await csrfResponse.json();
-
-  const body = new URLSearchParams({
-    csrfToken,
-    email,
-    password,
-    callbackUrl: BASE,
-    json: "true"
-  });
-  const response = await fetch(`${BASE}/api/auth/callback/credentials`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      cookie: cookieHeader(jar)
-    },
-    body,
-    redirect: "manual"
-  });
-  storeCookies(response, jar);
-  if (!jar.has("next-auth.session-token")) {
-    throw new Error(`Login gagal untuk ${email}: ${await response.text()}`);
-  }
-  return jar;
-}
 
 async function check(name, condition, detail = "") {
   if (!condition) throw new Error(`GAGAL ${name}${detail ? `: ${detail}` : ""}`);
@@ -63,14 +24,16 @@ async function jsonFetch(url, options = {}) {
 }
 
 async function main() {
-  const doctor = await login(accounts.doctor);
-  const receptionist = await login(accounts.receptionist);
-  const admin = await login(accounts.admin);
-  const patient = await login(accounts.patient);
-  const doctorAuth = { cookie: cookieHeader(doctor) };
-  const receptionistAuth = { cookie: cookieHeader(receptionist) };
-  const adminAuth = { cookie: cookieHeader(admin) };
-  const patientAuth = { cookie: cookieHeader(patient) };
+  // Build produksi di CI memaksa MFA untuk ADMIN/DOKTER; helper mendaftarkan TOTP
+  // sekali bila belum aktif lalu login ulang. Mode dev tanpa flag tetap unchanged.
+  const doctor = await ensurePrivilegedSession(accounts.doctor);
+  const receptionist = await loginSession(accounts.receptionist);
+  const admin = await ensurePrivilegedSession(accounts.admin);
+  const patient = await loginSession(accounts.patient);
+  const doctorAuth = authHeaders(doctor);
+  const receptionistAuth = authHeaders(receptionist);
+  const adminAuth = authHeaders(admin);
+  const patientAuth = authHeaders(patient);
 
   const doctorDashboard = await (await fetch(`${BASE}/dashboard`, { headers: doctorAuth })).text();
   const receptionistDashboard = await (
@@ -136,12 +99,15 @@ async function main() {
     typeof chat.reply === "string" && chat.reply.length > 10
   );
 
+  // Object-level RBAC: DOKTER hanya boleh triase pasien yang ditangani dokter
+  // tersebut. diagnosisPatientId sudah terbukti berada dalam scope sesi dokter.
+  const triagePatientId = diagnosisPatientId;
   const startedAt = Date.now();
   const { body: triage } = await jsonFetch(`${BASE}/api/triage`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...doctorAuth },
     body: JSON.stringify({
-      patientId: patients[0].id,
+      patientId: triagePatientId,
       complaint: "Uji end-to-end",
       vitals: { systolic: 190, diastolic: 120 }
     })
@@ -154,7 +120,7 @@ async function main() {
     method: "POST",
     headers: { "Content-Type": "application/json", ...doctorAuth },
     body: JSON.stringify({
-      patientId: patients[0].id,
+      patientId: triagePatientId,
       visitId: triage.visitId,
       triageLogId: triage.triageLogId
     })
@@ -179,7 +145,7 @@ async function main() {
     generateResponse.status === 200 &&
       typeof generated.summary?.newPatients === "number" &&
       typeof generated.summary?.visits7Days?.length === "number",
-    `newPatients=${generated.summary?.newPatients}`
+    `status=${generateResponse.status} newPatients=${generated.summary?.newPatients ?? "-"} body=${JSON.stringify(generated).slice(0, 300)}`
   );
 
   const pdfResponse = await fetch(`${BASE}/api/reports/download?type=pdf`, { headers: doctorAuth });

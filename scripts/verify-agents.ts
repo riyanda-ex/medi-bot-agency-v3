@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { prisma } from "../lib/prisma";
 import { runAnalyzer } from "../agents/analyzer";
 import { runReporter } from "../agents/reporter";
