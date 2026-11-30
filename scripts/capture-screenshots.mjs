@@ -16,7 +16,7 @@ async function withPage(fn) {
       "--headless=new",
       "--disable-gpu",
       `--remote-debugging-port=${port}`,
-      "--window-size=1280,800",
+      "--window-size=1280,720",
       "about:blank"
     ],
     { stdio: "ignore" }
@@ -108,6 +108,9 @@ async function setValue(send, selector, value) {
     });
     await sleep(5000);
     await screenshot(send, "dashboard.png");
+    const socialPreview = path.join(process.cwd(), "docs", "assets", "social-preview.png");
+    fs.copyFileSync(path.join(outDir, "dashboard.png"), socialPreview);
+    console.log("saved social-preview.png");
 
     await send("Page.navigate", { url: `${BASE}/triage` });
     await sleep(3500);
@@ -116,6 +119,17 @@ async function setValue(send, selector, value) {
     await send("Page.navigate", { url: `${BASE}/reports` });
     await sleep(3500);
     await screenshot(send, "reports.png");
+
+    // Audit memerlukan peran ADMIN; masuk ulang sebelum menangkap halaman audit.
+    await send("Page.navigate", { url: `${BASE}/login` });
+    await sleep(2500);
+    await setValue(send, 'input[name="email"], input[type="email"]', "admin@klinik.example");
+    await setValue(send, 'input[name="password"], input[type="password"]', "password123");
+    await send("Runtime.evaluate", {
+      expression: `document.querySelector('button[type="submit"]')?.click(); 'clicked'`,
+      returnByValue: true
+    });
+    await sleep(5000);
 
     await send("Page.navigate", { url: `${BASE}/audit` });
     await sleep(3500);

@@ -28,10 +28,10 @@ export function ManualRunButton() {
   }
 
   return (
-    <section className="rounded-lg border p-4">
+    <section className="surface-card surface-card-pad">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-semibold">Manual Run Orchestrator</h2>
+          <h2 className="section-title">Jalankan Orchestrator</h2>
           <p className="text-sm text-muted-foreground">
             Menjalankan seluruh agent dengan retry 3x.
           </p>
@@ -40,11 +40,14 @@ export function ManualRunButton() {
           {loading ? "Berjalan..." : "Jalankan Sekarang"}
         </Button>
       </div>
-      {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="alert mt-4 border-red-200 bg-red-50 text-red-700">{error}</p> : null}
       {outcomes.length > 0 ? (
         <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
           {outcomes.map((item) => (
-            <li key={item.name} className="rounded border px-3 py-2">
+            <li
+              key={item.name}
+              className="rounded-xl border border-border/70 bg-surface-muted/50 px-3 py-2"
+            >
               {item.name}: <strong>{item.status}</strong> ({item.attempts}x)
             </li>
           ))}

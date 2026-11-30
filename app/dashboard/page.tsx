@@ -5,6 +5,8 @@ import { canAccessAudit, canApproveOutbound, canViewDiagnosis, canViewTriage } f
 import { prisma } from "@/lib/prisma";
 import { ManualRunButton } from "@/components/manual-run-button";
 import { ApprovalPanel } from "@/components/approval-panel";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
 
 async function distinctPatientCount(level: string): Promise<number> {
   const rows = await prisma.triageLog.findMany({
@@ -14,6 +16,12 @@ async function distinctPatientCount(level: string): Promise<number> {
   });
   return rows.length;
 }
+
+const levelChipClass: Record<string, string> = {
+  MERAH: "border-red-200 bg-red-50 text-red-700",
+  KUNING: "border-amber-200 bg-amber-50 text-amber-700",
+  HIJAU: "border-emerald-200 bg-emerald-50 text-emerald-700"
+};
 
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
@@ -56,100 +64,110 @@ export default async function DashboardPage() {
     : [];
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 p-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Dashboard MediBot Clinical Operations Platform</h1>
-          <p className="text-sm text-muted-foreground">
-            Login sebagai {session?.user.name ?? "tamu"} — peran {role}
-          </p>
-        </div>
-        <nav className="flex gap-2 text-sm">
-          <Link className="rounded border px-3 py-2 hover:bg-muted" href="/triage">
+    <main className="app-shell">
+      <PageHeader
+        eyebrow="Ringkasan operasional"
+        title="Dashboard"
+        description={`Selamat datang kembali, ${session?.user.name ?? "tamu"}. Pantau kondisi triase dan aktivitas klinik hari ini.`}
+      >
+        <span className="chip">{role}</span>
+        <nav className="flex flex-wrap gap-2" aria-label="Navigasi utama">
+          <Link className="nav-link" href="/triage">
             Triage
           </Link>
-          <Link className="rounded border px-3 py-2 hover:bg-muted" href="/reports">
+          <Link className="nav-link" href="/reports">
             Laporan
           </Link>
           {canAccessAudit(role) ? (
-            <Link className="rounded border px-3 py-2 hover:bg-muted" href="/audit">
+            <Link className="nav-link" href="/audit">
               Audit
             </Link>
           ) : null}
         </nav>
-      </header>
+      </PageHeader>
 
-      <section className="grid grid-cols-2 gap-4 md:grid-cols-5">
-        <div className="rounded-lg border p-4">
-          <p className="text-sm">Pasien</p>
-          <p className="text-2xl font-bold">{patients}</p>
-        </div>
-        <div className="rounded-lg border border-red-300 bg-red-50 p-4">
-          <p className="text-sm">MERAH</p>
-          <p className="text-2xl font-bold text-red-700">{redCount}</p>
-        </div>
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
-          <p className="text-sm">KUNING</p>
-          <p className="text-2xl font-bold text-amber-700">{yellowCount}</p>
-        </div>
-        <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-4">
-          <p className="text-sm">HIJAU</p>
-          <p className="text-2xl font-bold text-emerald-700">{greenCount}</p>
-        </div>
-        <div className="rounded-lg border p-4">
-          <p className="text-sm">Log urgent (mock)</p>
-          <p className="text-2xl font-bold">{urgentCalls}</p>
-        </div>
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" aria-label="Statistik utama">
+        <StatCard label="Pasien terdaftar" value={patients} hint="Total data pasien" />
+        <StatCard label="MERAH" value={redCount} tone="red" hint="Pasien unik" />
+        <StatCard label="KUNING" value={yellowCount} tone="amber" hint="Pasien unik" />
+        <StatCard label="HIJAU" value={greenCount} tone="green" hint="Pasien unik" />
+        <StatCard
+          label="Urgent simulasi"
+          value={urgentCalls}
+          tone="blue"
+          hint="Tidak mengirim pesan nyata"
+        />
       </section>
 
-      {role === "ADMIN" ? <ManualRunButton /> : null}
-      {canApproveOutbound(role) ? (
-        <ApprovalPanel
-          pendingUrgent={pendingUrgent}
-          today={new Date().toISOString().slice(0, 10)}
-        />
-      ) : null}
+      <div className="mt-6 space-y-6">
+        {role === "ADMIN" ? <ManualRunButton /> : null}
+        {canApproveOutbound(role) ? (
+          <ApprovalPanel
+            pendingUrgent={pendingUrgent}
+            today={new Date().toISOString().slice(0, 10)}
+          />
+        ) : null}
+      </div>
 
-      <section className="rounded-lg border p-4">
-        <h2 className="font-semibold">Hak akses Anda</h2>
-        <ul className="mt-2 space-y-1 text-sm">
-          <li>Lihat diagnosis: {canViewDiagnosis(role) ? "IZIN" : "DITOLAK"}</li>
-          <li>Lihat triage: {canViewTriage(role) ? "IZIN" : "DITOLAK"}</li>
-          <li>Audit log: {canAccessAudit(role) ? "IZIN" : "DITOLAK"}</li>
-        </ul>
+      <section className="surface-card surface-card-pad mt-6">
+        <h2 className="section-title">Hak akses Anda</h2>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <span className="chip">
+            Lihat diagnosis: <strong>{canViewDiagnosis(role) ? "IZIN" : "DITOLAK"}</strong>
+          </span>
+          <span className="chip">
+            Lihat triage: <strong>{canViewTriage(role) ? "IZIN" : "DITOLAK"}</strong>
+          </span>
+          <span className="chip">
+            Audit log: <strong>{canAccessAudit(role) ? "IZIN" : "DITOLAK"}</strong>
+          </span>
+        </div>
         {latestDiagnosis ? (
-          <p className="mt-3 rounded bg-slate-50 p-3 text-sm">
-            Diagnosis pasien: <strong>{latestDiagnosis.patient.name}</strong> —{" "}
+          <p className="alert mt-4 border-sky-200 bg-sky-50 text-sky-900">
+            Diagnosis terbaru: <strong>{latestDiagnosis.patient.name}</strong> —{" "}
             {latestDiagnosis.diagnosis} ({latestDiagnosis.icd10 ?? "-"}) — NIK{" "}
             {latestDiagnosis.patient.nikMasked}
           </p>
         ) : null}
       </section>
 
-      <section className="rounded-lg border p-4">
-        <h2 className="font-semibold">Triage terbaru</h2>
-        <table className="mt-3 w-full text-left text-sm">
-          <thead className="text-muted-foreground">
+      <section className="table-shell mt-6">
+        <div className="border-b border-border/70 px-5 py-4">
+          <h2 className="section-title">Triage terbaru</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Enam catatan triase terakhir di sistem.
+          </p>
+        </div>
+        <table className="w-full text-left text-sm">
+          <thead className="table-head">
             <tr>
-              <th className="pb-2">Pasien</th>
-              <th>NIK</th>
-              <th>Level</th>
-              <th>Waktu</th>
+              <th className="px-5 py-3">Pasien</th>
+              <th className="px-5 py-3">NIK</th>
+              <th className="px-5 py-3">Level</th>
+              <th className="px-5 py-3">Waktu</th>
             </tr>
           </thead>
           <tbody>
             {canViewTriage(role) ? (
               recent.map((item) => (
-                <tr key={item.id} className="border-t">
-                  <td className="py-2">{item.patient.name}</td>
-                  <td>{item.patient.nikMasked}</td>
-                  <td>{item.level}</td>
-                  <td>{item.createdAt.toLocaleString("id-ID")}</td>
+                <tr key={item.id} className="table-row">
+                  <td className="px-5 py-3 font-medium">{item.patient.name}</td>
+                  <td className="px-5 py-3 text-muted-foreground">{item.patient.nikMasked}</td>
+                  <td className="px-5 py-3">
+                    <span
+                      className={`chip font-semibold ${levelChipClass[item.level] ?? "border-border/80 bg-muted text-muted-foreground"}`}
+                    >
+                      {item.level}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 text-muted-foreground">
+                    {item.createdAt.toLocaleString("id-ID")}
+                  </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={4} className="py-2 text-muted-foreground">
+                <td colSpan={4} className="px-5 py-4 text-muted-foreground">
                   Data triage tidak tersedia untuk peran Anda.
                 </td>
               </tr>

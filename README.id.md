@@ -1,8 +1,9 @@
-# MediBot Clinical Operations Platform
-
-[English](README.md) | **Bahasa Indonesia**
-
-> Fondasi operasional klinik multi-agent untuk klinik Indonesia — aman secara default, mock secara default, dapat diaudit secara desain.
+<div align="center">
+  <img src="./app/icon.svg" alt="MediBot" width="72" height="72" />
+  <h1>MediBot Clinical Operations Platform</h1>
+  <p><strong>Fondasi operasional klinis multi-agent yang aman secara default untuk klinik Indonesia.</strong></p>
+  <p><a href="README.md">English</a></p>
+</div>
 
 [![CI](https://github.com/riyanda-ex/medi-bot-agency-v3/actions/workflows/ci.yml/badge.svg)](https://github.com/riyanda-ex/medi-bot-agency-v3/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-22%2B-339933?logo=node.js&logoColor=white)
@@ -10,78 +11,33 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![License](https://img.shields.io/badge/license-Proprietary-red)
 
-MediBot Clinical Operations Platform adalah sistem Next.js App Router yang mengorkestrasi tujuh agent khusus untuk triase klinis, analisis rekam medis, pelaporan, audit keamanan, dan keterlibatan pasien. Sistem ini dibuat **aman untuk pengembangan lokal terlebih dahulu** dan memiliki kontrol hardening produksi.
+> **Batas prototipe.** MediBot adalah prototipe pendukung keputusan, **bukan alat medis bersertifikat**. Ambang triase internal bukan pedoman klinis tervalidasi dan tidak boleh dipakai pada pasien nyata tanpa persetujuan klinis, hukum, dan privasi.
 
-> **Peringatan medis penting:** Perangkat lunak ini adalah prototipe pendukung keputusan, **bukan alat medis tersertifikasi**. Ambang triase adalah aturan internal dan harus divalidasi secara klinis sebelum digunakan pada pasien nyata.
+> **Demo proprietari.** Repository ini terlihat publik hanya untuk keperluan demonstrasi. Visibilitas publik **tidak** memberikan izin menggunakan, menyalin, memodifikasi, mendistribusikan, atau mengkomersialkan kode. Diperlukan izin tertulis. Lihat [LICENSE](LICENSE).
 
-![Pratinjau sosial MediBot Clinical Operations Platform](docs/assets/social-preview.png)
+MediBot menyatukan triase, rekam pasien, laporan harian, jejak audit, dan tindak lanjut urgent dalam satu ruang kerja Next.js. Secara default sistem memakai provider mock; pengiriman nyata memerlukan approval manusia eksplisit.
 
-## Tangkapan Layar
+## Apa yang dilakukan
 
-| Dashboard (Live)                                    | Triase (Live)                                 | Laporan (Live)                                  | Audit (Live)                                |
+| Area        | Kemampuan                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| Triase      | Penilaian MERAH/KUNING/HIJAU berbasis aturan dengan alasan, catatan audit, dan simulasi tindak lanjut urgent. |
+| Rekam medis | Data pasien sesuai peran dengan penyembunyian diagnosis, masking NIK, dan enkripsi field AES-256-GCM.         |
+| Pelaporan   | Laporan harian PDF/Excel dengan pembatasan unduhan di folder `reports/`.                                      |
+| Orkestrasi  | Tujuh agent domain yang dijalankan lewat endpoint manual atau antrean BullMQ.                                 |
+| Tata kelola | Audit log bertanda tangan, RBAC fail-closed, token approval sekali pakai, dan guard env produksi.             |
+
+## Tampilan
+
+| Dashboard                                           | Triase                                        | Laporan                                         | Audit                                       |
 | --------------------------------------------------- | --------------------------------------------- | ----------------------------------------------- | ------------------------------------------- |
 | ![Dashboard](docs/assets/screenshots/dashboard.png) | ![Triase](docs/assets/screenshots/triage.png) | ![Laporan](docs/assets/screenshots/reports.png) | ![Audit](docs/assets/screenshots/audit.png) |
 
-## Daftar Isi
+Tangkapan layar diambil dari lingkungan demo lokal. Lihat [`scripts/capture-screenshots.mjs`](scripts/capture-screenshots.mjs).
 
-- [Fitur Utama](#fitur-utama)
-- [Postur Keamanan](#postur-keamanan)
-- [Teknologi](#teknologi)
-- [Mulai Cepat](#mulai-cepat)
-- [Perintah yang Tersedia](#perintah-yang-tersedia)
-- [Struktur Proyek](#struktur-proyek)
-- [Konfigurasi](#konfigurasi)
-- [Deployment Produksi](#deployment-produksi)
-- [Dokumentasi](#dokumentasi)
-- [Kontribusi & Keamanan](#kontribusi--keamanan)
-- [Lisensi & HKI](#lisensi--hki)
+## Mulai cepat
 
-## Fitur Utama
-
-- **7 agent**: RME Analyzer, Orchestrator, Bug Hunter, Auto Reporter, Urgent Triage + Auto Caller, Security Guard, Patient Engagement.
-- **Akses berbasis peran**: DOKTER, PERAWAT, RESEPSIONIS, ADMIN, PASIEN dengan RBAC fail-closed.
-- **Alur triase urgent**: evaluasi MERAH/KUNING/HIJAU berbasis aturan dengan audit log dan simulasi tindak lanjut.
-- **Gerbang approval manusia**: aksi outbound nyata memerlukan approval DOKTER/ADMIN (HMAC-signed, TTL 30 menit).
-- **Auditabilitas**: catatan audit bertanda tangan untuk akses API, penolakan, approval, dan aksi penting.
-- **Pelaporan**: laporan harian PDF/Excel dengan pembatasan download di folder `reports/`.
-- **Default aman**: provider WhatsApp/telepon/email mock, tidak ada kunci asli di repo, outbound dimatikan secara default.
-
-## Postur Keamanan
-
-Kontrol yang sudah diimplementasikan:
-
-- NextAuth credentials + JWT, revalidasi sesi ke DB, blokir sesi invalid.
-- RBAC fail-closed dan redaksi data sesuai peran (diagnosis disembunyikan dari role tidak berwenang).
-- Enkripsi AES-256-GCM untuk field sensitif; hashing/masking NIK.
-- Audit log bertanda tangan dengan konteks aktor/peran/metode/path/IP/user-agent.
-- Rate limiting, cek same-origin untuk API mutasi, `Cache-Control: no-store` pada respons API.
-- Security headers/CSP via `next.config.mjs` dan header proxy untuk route terlindungi.
-- Job queue HMAC-signed/Zod-validated; cek keamanan Redis produksi (password/TLS host publik).
-- Guard env produksi menolak secret placeholder/DEV/CI, `SYNC_MODE=true`, dan approval manusia dimatikan.
-
-> Tidak ada sistem yang bisa dijamin “tidak bisa diretas”. Sebelum deployment klinis nyata, selesaikan [Checklist Produksi](docs/PRODUCTION-CHECKLIST.md), penetration test eksternal, dan review legal/kepatuhan.
-
-## Teknologi
-
-| Area       | Teknologi                                                            |
-| ---------- | -------------------------------------------------------------------- |
-| Framework  | Next.js 16.4.6 (App Router), React 19                                |
-| Bahasa     | TypeScript (strict)                                                  |
-| Styling/UI | Tailwind CSS, pola shadcn/ui, Radix primitives                       |
-| Data       | Prisma, SQLite (default dev), PostgreSQL (produksi)                  |
-| Auth       | NextAuth Credentials/JWT                                             |
-| Queue      | Sync default; BullMQ + Redis opsional                                |
-| Testing    | Vitest, skrip E2E, skrip cek queue                                   |
-| CI         | GitHub Actions (Windows verify, PostgreSQL/Redis E2E, BullMQ worker) |
-
-## Mulai Cepat
-
-### Prasyarat
-
-- Windows PowerShell (diuji), Node.js 22+, npm 11+
-- Docker **tidak wajib** untuk dev lokal (SQLite + `SYNC_MODE=true`)
-
-### Instalasi & Jalankan
+Membutuhkan Windows PowerShell, Node.js 22+, dan npm 11+. Docker tidak wajib untuk pengembangan lokal.
 
 ```powershell
 Copy-Item .env.example .env
@@ -93,114 +49,62 @@ npm run dev
 
 Buka `http://localhost:3000`.
 
-### Akun Pengembangan Lokal
+### Akun demo lokal
 
-> Hanya untuk pengembangan lokal. Form login tidak mengisi otomatis. Seeding produksi diblokir kecuali `ALLOW_SEED=true` dengan `SEED_PASSWORD` yang kuat. `SEED_PASSWORD` kosong kini benar-benar memakai default `password123` di dev (bug `??` sebelumnya menghasilkan sandi kosong).
+| Peran       | Email                        | Kata sandi    | Akses diagnosis   |
+| ----------- | ---------------------------- | ------------- | ----------------- |
+| DOKTER      | `dokter@klinik.example`      | `password123` | Ya                |
+| PERAWAT     | `perawat@klinik.example`     | `password123` | Triase saja       |
+| RESEPSIONIS | `resepsionis@klinik.example` | `password123` | Tidak             |
+| ADMIN       | `admin@klinik.example`       | `password123` | Ya                |
+| PASIEN      | `pasien@klinik.example`      | `password123` | Data sendiri saja |
 
-> **Status klinis:** ambang triase BUKAN pedoman klinis tervalidasi. Produksi dengan `ALLOW_REAL_OUTBOUND=true` diblokir sampai `CLINICAL_VALIDATION_REFERENCE`, `CLINICAL_VALIDATED_BY`, dan `CLINICAL_VALIDATED_AT` diisi dengan bukti review medis.
+Akun ini hanya untuk pengembangan. Seeding produksi diblokir kecuali `ALLOW_SEED=true` dengan `SEED_PASSWORD` yang kuat.
 
-| Peran       | Email                        | Kata sandi    | Akses Diagnosis |
-| ----------- | ---------------------------- | ------------- | --------------- |
-| DOKTER      | `dokter@klinik.example`      | `password123` | Ya              |
-| PERAWAT     | `perawat@klinik.example`     | `password123` | Triase saja     |
-| RESEPSIONIS | `resepsionis@klinik.example` | `password123` | Tidak           |
-| ADMIN       | `admin@klinik.example`       | `password123` | Ya              |
-| PASIEN      | `pasien@klinik.example`      | `password123` | Data sendiri    |
+## Perintah utama
 
-## Perintah yang Tersedia
+| Perintah                | Tujuan                                                          |
+| ----------------------- | --------------------------------------------------------------- |
+| `npm run dev`           | Jalankan server development.                                    |
+| `npm run verify:all`    | Lint, cek format, typecheck, unit test, build, dan cek OpenAPI. |
+| `npm run test:coverage` | Jalankan test dengan ambang coverage.                           |
+| `npm run db:setup`      | Generate Prisma client, terapkan migrasi, dan seed data lokal.  |
+| `npm run e2e`           | Jalankan cek HTTP end-to-end terhadap server berjalan.          |
+| `npm run queue:worker`  | Jalankan worker BullMQ saat `QUEUE_MODE=redis`.                 |
 
-| Perintah                | Deskripsi                                                  |
-| ----------------------- | ---------------------------------------------------------- |
-| `npm run dev`           | Jalankan server development Next.js.                       |
-| `npm run build`         | Buat build produksi.                                       |
-| `npm run start`         | Jalankan server produksi.                                  |
-| `npm run lint`          | Jalankan ESLint.                                           |
-| `npm run format:check`  | Cek format Prettier.                                       |
-| `npm run typecheck`     | Cek TypeScript.                                            |
-| `npm test`              | Jalankan test Vitest.                                      |
-| `npm run test:coverage` | Jalankan test dengan coverage.                             |
-| `npm run db:setup`      | Generate Prisma client, push schema SQLite, seed data dev. |
-| `npm run db:studio`     | Buka Prisma Studio.                                        |
-| `npm run db:setup:pg`   | Push + seed PostgreSQL (butuh `DATABASE_URL`).             |
-| `npm run queue:worker`  | Jalankan worker BullMQ (butuh `QUEUE_MODE=redis`).         |
-| `npm run verify:agents` | Smoke-test agent dan DB.                                   |
-| `npm run e2e`           | Jalankan cek HTTP E2E terhadap server berjalan.            |
-| `npm run queue:check`   | Verifikasi queue Redis mengembalikan 202 + `jobId`.        |
+Protokol lengkap: [`TESTING.md`](TESTING.md).
 
-## Struktur Proyek
+## Postur keamanan
 
-Lihat [`docs/STRUCTURE.md`](docs/STRUCTURE.md) untuk aturan penempatan file dan area sensitif keamanan.
+- NextAuth credentials + JWT, revalidasi sesi ke DB, dan pemblokiran sesi invalid.
+- RBAC fail-closed dengan redaksi sesuai peran; RESEPSIONIS tidak bisa membaca API pasien.
+- Audit log bertanda tangan dengan aktor, peran, metode, path, IP, dan user-agent.
+- Rate limiting, cek same-origin untuk mutasi, dan `Cache-Control: no-store` pada respons API.
+- Job queue bertanda tangan HMAC dan cek keamanan Redis produksi (password/TLS host publik).
+- Gerbang approval manusia (HMAC, TTL 30 menit) untuk pengiriman nyata.
+- Guard produksi menolak secret placeholder, `SYNC_MODE=true`, dan approval dimatikan.
+
+Tidak ada sistem yang bisa dijamin tidak bisa diretas. Sebelum deployment nyata, selesaikan [checklist produksi](docs/PRODUCTION-CHECKLIST.md), penetration test eksternal, dan review hukum/privasi. Laporkan kerentanan secara privat melalui [SECURITY.md](SECURITY.md).
+
+## Peta repository
 
 ```text
 app/         UI + API routes Next.js App Router
-agents/      7 agent domain
-lib/         Shared auth/rbac/env/crypto/audit/queue/guards
-components/  Komponen UI
-prisma/      Schema + seed
-scripts/     Worker, E2E, cek queue, sinkron schema
-tests/       Tes Vitest
-fixes/       Artefak/helper bug-hunter
-docs/        Arsitektur, API, struktur, checklist produksi, ADR
+agents/      Tujuh agent domain
+components/  Primitive UI dan panel fitur
+lib/         Auth, RBAC, crypto, audit, queue, dan guard
+prisma/      Schema, migrasi, dan seed lokal
+scripts/     Worker, E2E, cek queue, capture screenshot
+tests/       Suite Vitest
+docs/        Arsitektur, API, keamanan, dan operasional
 .github/     CI, CodeQL, Dependabot, template, CODEOWNERS
 ```
 
-## Konfigurasi
-
-Salin `.env.example` ke `.env`. Variabel penting:
-
-| Variabel                 | Default      | Tujuan                                              |
-| ------------------------ | ------------ | --------------------------------------------------- |
-| `WHATSAPP_PROVIDER`      | `mock`       | `mock`, `fonnte`, `wablas`                          |
-| `PHONE_PROVIDER`         | `mock`       | `mock`, `twilio`                                    |
-| `ALLOW_REAL_OUTBOUND`    | `false`      | Aktifkan outbound nyata hanya dengan gate approval. |
-| `REQUIRE_HUMAN_APPROVAL` | `true`       | Wajib untuk outbound nyata; dipaksa di produksi.    |
-| `QUEUE_MODE`             | `sync`       | `sync` atau `redis`.                                |
-| `REDIS_URL`              | -            | Wajib untuk mode queue Redis.                       |
-| `TRUST_PROXY`            | kosong       | IP proxy tepercaya untuk forwarded client IP.       |
-| `SYNC_MODE`              | `true` (dev) | Harus `false` di produksi.                          |
-| `RATE_LIMIT_MODE`        | `auto`       | `auto`, `memory`, `redis` untuk rate limiter.       |
-
-Lihat `.env.example` untuk daftar lengkap.
-
-## Deployment Produksi
-
-1. Ikuti [`docs/PRODUCTION-CHECKLIST.md`](docs/PRODUCTION-CHECKLIST.md).
-2. Sediakan PostgreSQL + Redis (jaringan privat, auth/TLS sesuai kebutuhan).
-3. Set secret kuat dan env guard produksi.
-4. Jalankan:
-
-```powershell
-docker compose up -d
-npm run db:setup:pg
-npm run build
-npm run queue:worker
-npm run start
-```
-
-`QUEUE_MODE=redis` mengembalikan HTTP 202 + `jobId` untuk pekerjaan yang diantrikan; jalankan worker sebagai proses terpisah.
-
 ## Dokumentasi
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — desain sistem dan alur data.
-- [`docs/API.md`](docs/API.md) — ringkasan endpoint API.
-- [`docs/STRUCTURE.md`](docs/STRUCTURE.md) — layout repo dan aturan penempatan.
-- [`docs/PRODUCTION-CHECKLIST.md`](docs/PRODUCTION-CHECKLIST.md) — checklist hardening deployment.
-- [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) — model ancaman STRIDE.
-- [`docs/PRIVACY-DATA-HANDLING.md`](docs/PRIVACY-DATA-HANDLING.md) — penanganan data/privasi.
-- [`docs/INCIDENT-RESPONSE.md`](docs/INCIDENT-RESPONSE.md) — runbook respons insiden.
-- [`TESTING.md`](TESTING.md) — protokol pengujian.
-- [`SECURITY.md`](SECURITY.md) — pelaporan kerentanan.
-- [`CHANGELOG.md`](CHANGELOG.md) — perubahan penting.
-
-## Kontribusi & Keamanan
-
-- Baca [`CONTRIBUTING.md`](CONTRIBUTING.md) dan [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
-- **Jangan laporkan kerentanan keamanan di issue publik.** Ikuti [`SECURITY.md`](SECURITY.md).
-- Repo ini proprietary; kontribusi eksternal butuh izin tertulis owner.
-
-## Lisensi & HKI
-
-- [`LICENSE`](LICENSE) — Lisensi komersial proprietary v3.1 (All Rights Reserved). Pemilik: `riyanda-ex`.
-- [`PATENT.md`](PATENT.md) — Status paten dan draft materi. **Belum ada paten yang diajukan/diberikan.** Jangan beri label “Patent Pending” tanpa bukti resmi.
+- [Arsitektur](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Struktur](docs/STRUCTURE.md)
+- [Checklist produksi](docs/PRODUCTION-CHECKLIST.md) · [Model ancaman](docs/THREAT-MODEL.md)
+- [Privasi & data](docs/PRIVACY-DATA-HANDLING.md) · [Respons insiden](docs/INCIDENT-RESPONSE.md)
+- [Pengujian](TESTING.md) · [Kontribusi](CONTRIBUTING.md) · [Kode etik](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
 
 README ini bersifat informasional, bukan nasihat hukum atau medis.
